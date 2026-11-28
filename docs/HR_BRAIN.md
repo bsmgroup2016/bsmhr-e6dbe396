@@ -6,7 +6,7 @@ AI Brain has optional integrations for document review and chat; software calcul
 
 This app uses its existing edge-hosted TanStack server route **POST /api/public/hr-brain**, not a separately deployed Supabase Edge Function. The handler explicitly checks the user's Supabase session and admin role because `/api/public/` bypasses site authentication. Access is admin-only until a future HR integration adds feature-specific authorization.
 
-Store `HR_BRAIN_API_KEY` in the encrypted project secret store; it is read only by the server. Optional `HR_BRAIN_BASE_URL` overrides the HTTPS default `https://api.bsmengg.com/v1`. These project secrets are not automatically copied into the external Supabase Edge Function secret store.
+Store `HR_BRAIN_API_KEY` in the encrypted project secret store; it is read only by the server. Optional `HR_BRAIN_BASE_URL` overrides the HTTPS default `https://api.bsmengg.com/v1`. The AI chatbot uses its own instance at `https://api2.bsmengg.com/v1` (override with `HR_BRAIN_CHATBOT_BASE_URL`), so OCR and advisory checks keep the `api.bsmengg.com` address. These project secrets are not automatically copied into the external Supabase Edge Function secret store.
 
 Requests always use model `hr-brain`, default `max_tokens: 2048`, and raise positive budgets below 1024 to 1024. Invalid nonpositive budgets are rejected. `systemPrompt` is prepended as a system message. Optional temperature and OpenAI function tools are forwarded; this transport does not execute tools.
 

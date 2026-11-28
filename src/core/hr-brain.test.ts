@@ -1,6 +1,33 @@
 import { describe, expect, test } from "bun:test";
-import { hrBrainBody } from "./hr-brain";
+import { readFileSync } from "node:fs";
+import {
+  CHATBOT_BRAIN_BASE_URL,
+  HR_BRAIN_BASE_URL,
+  chatbotBrainBaseUrl,
+  hrBrainBody,
+} from "./hr-brain";
 import { handleHrBrain } from "../lib/hr-brain.server";
+
+describe("AI Brain endpoints", () => {
+  test("the chatbot uses api2 while OCR/advisory AI Brain keeps api", () => {
+    expect(CHATBOT_BRAIN_BASE_URL).toBe("https://api2.bsmengg.com/v1");
+    expect(HR_BRAIN_BASE_URL).toBe("https://api.bsmengg.com/v1");
+  });
+  test("a server override wins, blank overrides fall back, trailing slashes are trimmed", () => {
+    expect(chatbotBrainBaseUrl("https://other.example/v1/")).toBe("https://other.example/v1");
+    expect(chatbotBrainBaseUrl("   ")).toBe(CHATBOT_BRAIN_BASE_URL);
+    expect(chatbotBrainBaseUrl(undefined)).toBe(CHATBOT_BRAIN_BASE_URL);
+  });
+  test("assistant.server routes the chatbot engine to api2, never to the OCR address", () => {
+    const source = readFileSync("src/lib/assistant.server.ts", "utf8");
+    expect(source).toContain("chatbotBrainBaseUrl(");
+    expect(source).not.toContain("HR_BRAIN_BASE_URL");
+  });
+  test("OCR and the AI Brain route keep using the api.bsmengg.com address", () => {
+    expect(readFileSync("src/lib/ocr.server.ts", "utf8")).toContain("HR_BRAIN_BASE_URL");
+    expect(readFileSync("src/lib/hr-brain.server.ts", "utf8")).toContain("HR_BRAIN_BASE_URL");
+  });
+});
 
 describe("AI Brain request contract", () => {
   const messages = [{ role: "user", content: "Say OK" }];

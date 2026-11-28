@@ -22,7 +22,7 @@ If changing database endpoints, set both pairs consistently. An anon key is publ
 Existing integration variables, required only when those integrations are enabled:
 
 - `CRON_SECRET` — authenticated scheduled endpoints.
-- `HR_BRAIN_API_KEY`, `HR_BRAIN_BASE_URL` — AI Brain.
+- `HR_BRAIN_API_KEY`, `HR_BRAIN_BASE_URL`, `HR_BRAIN_CHATBOT_BASE_URL` — AI Brain (OCR/advisory and the chatbot instance).
 - `BREVO_API_KEY` — Brevo delivery checks.
 - `RESEND_API_KEY`, `RESEND_FROM` — optional email backup.
 - `GOOGLE_MAPS_API_KEY` — existing map/geocoding integration.

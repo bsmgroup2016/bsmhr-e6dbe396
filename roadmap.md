@@ -292,3 +292,9 @@
 - [x] Add runtime SMTP adapter, shared Supabase configuration, Node scripts, health endpoint and VPS documentation without database changes.
 - [x] 58 focused/regression tests pass; preview health/discovery and unsigned access verified. Isolated bundled SMTP runs on actual Node and workerd without eager native imports.
 - [ ] Verify full Node build/deployment and signed-in production flows. Blocker: Lovable sandbox forces its Cloudflare target; VPS/CI and real-account smoke tests must run externally.
+
+## AI chatbot gets its own AI Brain address
+
+- [x] Route the chatbot's AI Brain engine to https://api2.bsmengg.com/v1 (optional HR_BRAIN_CHATBOT_BASE_URL override) while OCR and advisory checks keep https://api.bsmengg.com/v1; 18 AI Brain tests pass, typecheck clean.
+- [ ] Store the API key api2.bsmengg.com accepts. Blocker: the saved HR_BRAIN_API_KEY is rejected there with 401, so the owner must supply that 9Router key through the secure secret form.
+- [ ] Verify the chatbot's AI Brain reply in a real signed-in session after the key is stored.

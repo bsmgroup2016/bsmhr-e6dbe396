@@ -20,7 +20,7 @@ export const ASSISTANT_TABLES = [
 
 import { activeProviders } from "./api-integrations.server";
 import { chatbotCompletion, type ChatCompletion } from "./chatbot-provider.server";
-import { HR_BRAIN_BASE_URL, HR_BRAIN_MODEL } from "@/core/hr-brain";
+import { CHATBOT_BRAIN_BASE_URL, HR_BRAIN_MODEL, chatbotBrainBaseUrl } from "@/core/hr-brain";
 
 /** Optional engine: admins can route a message through AI Brain instead of the default provider chain. */
 export type AssistantEngine = "default" | "hr-brain";
@@ -28,7 +28,8 @@ export type AssistantEngine = "default" | "hr-brain";
 async function hrBrainCompletion(body: Record<string, unknown>): Promise<{ completion: ChatCompletion; provider: { name: string } }> {
   const apiKey = process.env.HR_BRAIN_API_KEY;
   if (!apiKey) throw new Error("AI Brain is not configured (HR_BRAIN_API_KEY secret is missing).");
-  const res = await fetch(`${HR_BRAIN_BASE_URL}/chat/completions`, {
+  const baseUrl = chatbotBrainBaseUrl(process.env["HR_BRAIN_CHATBOT_BASE_URL"]);
+  const res = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     signal: AbortSignal.timeout(60_000),
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
