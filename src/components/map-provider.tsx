@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { getGoogleMapsKey } from "@/lib/maps-key.functions";
 
-export type MapProvider = "osm" | "google";
+export type MapProvider = "osm" | "google" | "mapbox";
+
+/** Mapbox public (pk.) token — browser-safe, restrict to app domains in Mapbox. */
+export const MAPBOX_PUBLIC_TOKEN = "pk.eyJ1IjoiY3JlYXRpdmVuaWxveXNnLWVuZyIsImEiOiJjbXd4cXdpcTcwMWtwMnhxMjZhYWd1M2ZjIn0.C8xKuVOAwEpmAmGCA65Glg";
+
+/** Leaflet raster tile settings for the chosen non-Google provider. */
+export function leafletTiles(p: MapProvider): { url: string; options: Record<string, unknown> } {
+  if (p === "mapbox") return { url: `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_PUBLIC_TOKEN}`, options: { maxZoom: 19, tileSize: 512, zoomOffset: -1, attribution: "© Mapbox © OpenStreetMap contributors" } };
+  return { url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", options: { maxZoom: 19, attribution: "© OpenStreetMap contributors" } };
+}
 const STORAGE = "map-provider";
 const EVENT = "map-provider-change";
 
@@ -9,7 +18,7 @@ const EVENT = "map-provider-change";
 export function useMapProvider(): [MapProvider, (p: MapProvider) => void] {
   const [provider, setProvider] = useState<MapProvider>("osm");
   useEffect(() => {
-    const read = () => setProvider(localStorage.getItem(STORAGE) === "google" ? "google" : "osm");
+    const read = () => { const v = localStorage.getItem(STORAGE); setProvider(v === "google" || v === "mapbox" ? v : "osm"); };
     read();
     window.addEventListener(EVENT, read);
     return () => window.removeEventListener(EVENT, read);
@@ -39,6 +48,7 @@ export function MapProviderSwitch({ value, onChange }: { value: MapProvider; onC
       <div className="inline-flex gap-0.5 rounded-md border bg-card p-0.5" role="group" aria-label="Map provider">
         {btn("osm", "OpenStreetMap")}
         {btn("google", "Google Maps")}
+        {btn("mapbox", "Mapbox")}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
+import { leafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
 
 export type TrailPoint = { lat: number; lng: number; label?: string; at?: string };
 export type TrailStop = { lat: number; lng: number; minutes: number };
@@ -78,10 +78,7 @@ export function RouteTrailMap({
       if (cancelled || !ref.current) return;
       const instance = L.map(ref.current, { attributionControl: true });
       map = instance;
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "© OpenStreetMap contributors",
-      }).addTo(instance);
+      L.tileLayer(leafletTiles(provider).url, leafletTiles(provider).options).addTo(instance);
 
       const latlngs = path.map((p) => [p.lat, p.lng] as [number, number]);
       const line = L.polyline(latlngs, {

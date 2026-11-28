@@ -1,11 +1,13 @@
 /**
  * Automatic project/site assignment from a worker's check-in GPS.
  * Site coordinates persist on the sites row (geocoded from the address with
- * Google, refreshed after 30 days). Exactly one site in range → assignment
+ * Google first, OpenStreetMap second, Mapbox last; refreshed after 30 days).
+ * Exactly one site in range → assignment
  * moves there; several → the worker chooses; history rows are kept (Transferred).
  */
 import { serviceRest } from "@/lib/api-v1.server";
 import { DEFAULT_SITE_RADIUS_M, matchSites, type SiteGeo, type SiteMatch } from "@/core/site-match";
+import { GEOCODE_ORDER } from "@/core/geocode-order";
 
 type SiteRow = { id: string; project_id: string; name: string; location: string | null; lat: number | null; lng: number | null; geofence_radius_m: number | null; geocoded_at: string | null };
 const STALE_MS = 30 * 86400_000;
@@ -16,7 +18,50 @@ export type AutoAssignResult =
   | { status: "none" }
   | { status: "unavailable"; reason: string };
 
-async function geocode(address: string): Promise<{ lat: number; lng: number } | null> {
+type GeoPoint = { lat: number; lng: number };
+
+/**
+ * Fallback chain follows GEOCODE_ORDER: Google → OpenStreetMap → Mapbox.
+ * The deadline bounds worst-case latency so a check-in never waits on a
+ * slow or dead provider.
+ */
+async function geocode(address: string, deadline = Date.now() + 8000): Promise<GeoPoint | null> {
+  for (const name of GEOCODE_ORDER) {
+    if (Date.now() > deadline) return null;
+    const loc = await GEOCODERS[name](address, deadline).catch(() => null);
+    if (loc) return loc;
+  }
+  return null;
+}
+
+let lastNominatim = 0;
+/** Second fallback: free OpenStreetMap Nominatim, Singapore only, 1 req/sec policy. */
+async function geocodeOsm(address: string, deadline: number): Promise<GeoPoint | null> {
+  const wait = Math.max(0, 1100 - (Date.now() - lastNominatim));
+  if (Date.now() + wait > deadline) return null; // no time left — fall through to Mapbox
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  lastNominatim = Date.now();
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=sg&limit=1&q=${encodeURIComponent(address)}`, {
+    headers: { Accept: "application/json", "User-Agent": "hrbsm.xyz site geocoder (admin: bsmgroup2016@gmail.com)" },
+  });
+  if (!res.ok) return null;
+  const body = (await res.json()) as Array<{ lat: string; lon: string }>;
+  const hit = Array.isArray(body) ? body[0] : undefined;
+  return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
+}
+
+/** Last fallback: Mapbox geocoding with the public token, Singapore only. */
+async function geocodeMapbox(address: string, _deadline: number): Promise<GeoPoint | null> {
+  const { MAPBOX_PUBLIC_TOKEN } = await import("@/components/map-provider");
+  const res = await fetch(`https://api.mapbox.com/search/geocode/v6/forward?country=sg&limit=1&q=${encodeURIComponent(address)}&access_token=${MAPBOX_PUBLIC_TOKEN}`);
+  if (!res.ok) return null;
+  const body = (await res.json()) as { features?: Array<{ geometry: { coordinates: [number, number] } }> };
+  const c = body.features?.[0]?.geometry.coordinates;
+  return c ? { lat: c[1], lng: c[0] } : null;
+}
+
+/** First choice: Google geocoding, Singapore only. */
+async function geocodeGoogle(address: string, _deadline: number): Promise<GeoPoint | null> {
   const key = process.env["GOOGLE_MAPS_API_KEY"];
   if (!key) return null;
   const res = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?region=sg&components=country:SG&address=${encodeURIComponent(address)}&key=${encodeURIComponent(key)}`);
@@ -25,6 +70,12 @@ async function geocode(address: string): Promise<{ lat: number; lng: number } | 
   const loc = body.status === "OK" ? body.results?.[0]?.geometry.location : undefined;
   return loc ? { lat: loc.lat, lng: loc.lng } : null;
 }
+
+const GEOCODERS: Record<(typeof GEOCODE_ORDER)[number], (address: string, deadline: number) => Promise<GeoPoint | null>> = {
+  google: geocodeGoogle,
+  osm: geocodeOsm,
+  mapbox: geocodeMapbox,
+};
 
 export async function loadSiteGeos(): Promise<SiteGeo[] | { reason: string }> {
   const res = await serviceRest(`sites?select=id,project_id,name,location,lat,lng,geofence_radius_m,geocoded_at&status=eq.Active&limit=500`);
@@ -35,11 +86,12 @@ export async function loadSiteGeos(): Promise<SiteGeo[] | { reason: string }> {
   }
   const rows = (await res.json()) as SiteRow[];
   let budget = 20; // bound geocoding calls per check-in
+  const geoDeadline = Date.now() + 20_000; // never stall a check-in on slow providers
   for (const r of rows) {
     const stale = !r.geocoded_at || Date.now() - Date.parse(r.geocoded_at) > STALE_MS;
-    if ((r.lat == null || stale) && budget > 0 && r.location?.trim()) {
+    if ((r.lat == null || stale) && budget > 0 && Date.now() < geoDeadline && r.location?.trim()) {
       budget--;
-      const loc = await geocode(`${r.name}, ${r.location}, Singapore`).catch(() => null) ?? await geocode(`${r.location}, Singapore`).catch(() => null);
+      const loc = await geocode(`${r.name}, ${r.location}, Singapore`, geoDeadline).catch(() => null) ?? await geocode(`${r.location}, Singapore`, geoDeadline).catch(() => null);
       if (loc) {
         r.lat = loc.lat; r.lng = loc.lng;
         await serviceRest(`sites?id=eq.${encodeURIComponent(r.id)}`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ lat: loc.lat, lng: loc.lng, geocoded_at: new Date().toISOString() }) });
