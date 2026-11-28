@@ -7,6 +7,8 @@ export function pwaWorkboxOptions(dir) {
     globPatterns: ["**/*.{js,css,woff,woff2,png,svg,ico}", "offline.html"],
     globIgnores: ["sw.js", "workbox-*.js"],
     navigateFallback: null,
+    // One self-contained sw.js (no workbox-*.js), so a Node server needs only one fallback route.
+    inlineWorkboxRuntime: true,
     cleanupOutdatedCaches: true,
     clientsClaim: true,
     skipWaiting: false,

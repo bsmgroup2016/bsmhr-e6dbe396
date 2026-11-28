@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SwDotjsRouteImport } from './routes/sw[.]js'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAccommodationRouteImport } from './routes/_authenticated/accommodation'
 import { Route as AuthenticatedAlertsRouteImport } from './routes/_authenticated/alerts'
@@ -135,6 +136,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SwDotjsRoute = SwDotjsRouteImport.update({
+  id: '/sw.js',
+  path: '/sw.js',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -656,6 +662,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sw.js': typeof SwDotjsRoute
   '/accommodation': typeof AuthenticatedAccommodationRoute
   '/alerts': typeof AuthenticatedAlertsRoute
   '/approvals': typeof AuthenticatedApprovalsRoute
@@ -759,6 +766,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sw.js': typeof SwDotjsRoute
   '/accommodation': typeof AuthenticatedAccommodationRoute
   '/alerts': typeof AuthenticatedAlertsRoute
   '/approvals': typeof AuthenticatedApprovalsRoute
@@ -865,6 +873,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/sw.js': typeof SwDotjsRoute
   '/_authenticated/accommodation': typeof AuthenticatedAccommodationRoute
   '/_authenticated/alerts': typeof AuthenticatedAlertsRoute
   '/_authenticated/approvals': typeof AuthenticatedApprovalsRoute
@@ -972,6 +981,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/privacy'
     | '/reset-password'
+    | '/sw.js'
     | '/accommodation'
     | '/alerts'
     | '/approvals'
@@ -1075,6 +1085,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/privacy'
     | '/reset-password'
+    | '/sw.js'
     | '/accommodation'
     | '/alerts'
     | '/approvals'
@@ -1180,6 +1191,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/privacy'
     | '/reset-password'
+    | '/sw.js'
     | '/_authenticated/accommodation'
     | '/_authenticated/alerts'
     | '/_authenticated/approvals'
@@ -1286,6 +1298,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SwDotjsRoute: typeof SwDotjsRoute
   ApiArchiveDownloadRoute: typeof ApiArchiveDownloadRoute
   ApiPublicAiAlertsRoute: typeof ApiPublicAiAlertsRoute
   ApiPublicAiStatusRoute: typeof ApiPublicAiStatusRoute
@@ -1365,6 +1378,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sw.js': {
+      id: '/sw.js'
+      path: '/sw.js'
+      fullPath: '/sw.js'
+      preLoaderRoute: typeof SwDotjsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -2243,6 +2263,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SwDotjsRoute: SwDotjsRoute,
   ApiArchiveDownloadRoute: ApiArchiveDownloadRoute,
   ApiPublicAiAlertsRoute: ApiPublicAiAlertsRoute,
   ApiPublicAiStatusRoute: ApiPublicAiStatusRoute,
