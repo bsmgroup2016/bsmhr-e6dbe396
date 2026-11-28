@@ -19,7 +19,7 @@ export const ASSISTANT_TABLES = [
 ] as const;
 
 import { activeProviders } from "./api-integrations.server";
-import { chatbotCompletion, type ChatCompletion } from "./chatbot-provider.server";
+import { chatbotCompletion, parseCompletionText, type ChatCompletion } from "./chatbot-provider.server";
 import { CHATBOT_BRAIN_BASE_URL, HR_BRAIN_MODEL, chatbotBrainBaseUrl } from "@/core/hr-brain";
 
 /** Optional engine: admins can route a message through AI Brain instead of the default provider chain. */
@@ -39,7 +39,8 @@ async function hrBrainCompletion(body: Record<string, unknown>): Promise<{ compl
     await res.body?.cancel();
     throw new Error(`AI Brain: HTTP ${res.status}`);
   }
-  const completion = (await res.json()) as ChatCompletion;
+  const completion = parseCompletionText(await res.text());
+  if (!completion) throw new Error("AI Brain: unreadable reply");
   const message = completion.choices?.[0]?.message;
   if (!message?.content?.trim() && !message?.tool_calls?.length) throw new Error("AI Brain: empty reply");
   return { completion, provider: { name: "AI Brain" } };
