@@ -281,6 +281,12 @@
 - [x] Update the existing AI Brain OCR row to the new URL and server-secret key fallback, preserving model/order/toggle; verified database read-back, 35 tests and real HTTP 200 / OK without worker data.
 - [ ] Verify Settings → Test AI Brain with a real signed-in account. Blocker: external authentication cannot mint a sandbox session; publish the changed URL before testing the live site.
 
+## AI Brain address move to api.bsmengg.com
+
+- [x] Point the shared AI Brain URL, the saved OCR provider row and the docs at https://api.bsmengg.com/v1; migration 0080_ai_brain_url.sql updates the stored row idempotently and database read-back confirms it.
+- [ ] Store the API key that api.bsmengg.com accepts. Blocker: the saved key is rejected there with "API key required for remote API access", so the owner must supply the new 9Router key through the secure secret form.
+- [ ] Verify Settings → Test AI Brain with a real signed-in account after the new key is stored.
+
 ## Dual-runtime VPS deployment
 
 - [x] Add runtime SMTP adapter, shared Supabase configuration, Node scripts, health endpoint and VPS documentation without database changes.
