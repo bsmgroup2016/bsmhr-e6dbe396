@@ -6,6 +6,7 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
+import { pwaWorkboxOptions } from "./scripts/pwa-workbox-options.mjs";
 import { smtpNativeImportPlugin } from "./src/core/smtp-build-plugin";
 
 export default defineConfig({
@@ -42,27 +43,9 @@ export default defineConfig({
         filename: "sw.js",
         devOptions: { enabled: false },
         manifest: false,
-        workbox: {
-          // Client assets land in dist/client; the SW must be served from its root.
-          globDirectory: "dist/client",
-          swDest: "dist/client/sw.js",
-          globPatterns: ["**/*.{js,css,woff,woff2,png,svg,ico}", "offline.html"],
-          navigateFallback: null,
-          cleanupOutdatedCaches: true,
-          clientsClaim: true,
-          skipWaiting: false,
-          runtimeCaching: [
-            {
-              // Never cache navigation responses. Only the static offline page is a fallback.
-              urlPattern: ({ request, url, sameOrigin }) => sameOrigin && request.mode === "navigate" &&
-                !/^\/(?:api(?:\/|$)|_serverFn(?:\/|$)|~oauth(?:\/|$))/.test(url.pathname),
-              handler: "NetworkOnly",
-              options: {
-                precacheFallback: { fallbackURL: "/offline.html" },
-              },
-            },
-          ],
-        },
+        // Client assets land in dist/client; the SW must be served from its root.
+        // Node builds regenerate it in .output/public (scripts/copy-pwa-to-node-output.mjs).
+        workbox: pwaWorkboxOptions("dist/client"),
       }),
     ],
   },

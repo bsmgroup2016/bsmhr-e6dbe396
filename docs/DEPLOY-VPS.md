@@ -48,7 +48,7 @@ npm run build:node
 npm run start:node
 ```
 
-Supply the protected environment to both the build process (public `VITE_` variables) and the running service (server variables). Set the service to production, loopback, port 3000 using the variable names above. Run `start:node` under systemd or another process supervisor so it restarts on failure and after reboot. The Node entry is `.output/server/index.mjs`; deploy the complete `.output` folder, including public assets. Do not run Vite's development server in production.
+Supply the protected environment to both the build process (public `VITE_` variables) and the running service (server variables). Set the service to production, loopback, port 3000 using the variable names above. Run `start:node` under systemd or another process supervisor so it restarts on failure and after reboot. The Node entry is `.output/server/index.mjs`; deploy the complete `.output` folder, including public assets and the offline worker `.output/public/sw.js`, which `build:node` generates after the Vite build. Do not run Vite's development server in production.
 
 `build:node` uses cross-env to set the Node preset on Windows, macOS and Linux. Lovable's sandbox intentionally forces its Cloudflare target: test the Node build on the VPS or in external CI. Ordinary `npm run build` is unchanged.
 

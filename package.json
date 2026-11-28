@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "build:node": "cross-env NITRO_PRESET=node-server vite build",
+    "build:node": "cross-env NITRO_PRESET=node-server vite build && node scripts/copy-pwa-to-node-output.mjs",
     "start:node": "node .output/server/index.mjs"
   },
   "dependencies": {
