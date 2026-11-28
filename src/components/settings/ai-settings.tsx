@@ -277,6 +277,8 @@ function Section({ category, title, description, icon: Icon, items, onChanged }:
 }
 
 export function ApiIntegrationSettings() {
+  const [brainEditing, setBrainEditing] = useState(false);
+  const [brainSaving, setBrainSaving] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ["api-integrations"],
@@ -287,6 +289,7 @@ export function ApiIntegrationSettings() {
   if (isLoading) return <div className="p-8 text-center text-sm text-muted-foreground">Loading APIs…</div>;
   if (error) return <div className="rounded-xl border bg-card p-5 text-sm text-destructive">{(error as Error).message}</div>;
   const items = data?.items ?? [];
+  const brain = items.find((item) => item.category === "ocr" && item.label === "AI Brain");
 
   return (
     <div className="space-y-4">
@@ -296,7 +299,24 @@ export function ApiIntegrationSettings() {
         description="Used only by the AI Assistant. If one runs out, the next one takes over. Never used for OCR." />
       <Section category="excel_ai" title="3. Claude Brain" icon={Sheet} items={items} onChanged={refresh}
         description="Saved for later use. Keep it turned off until you decide where Claude should be used." />
-      <HrBrainTest />
+      <HrBrainTest {...(brain ? { onEdit: () => setBrainEditing((value) => !value) } : {})} />
+      {brainEditing && brain && <EditForm
+        category="ocr"
+        initial={brain}
+        canClearKey={brain.keySource === "custom"}
+        onCancel={() => { if (!brainSaving) setBrainEditing(false); }}
+        onSave={async (values) => {
+          setBrainSaving(true);
+          try {
+            await api("POST", { action: "update", id: brain.id, ...values });
+            await refresh();
+            setBrainEditing(false);
+            toast.success("AI Brain settings saved");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not save AI Brain settings");
+          } finally { setBrainSaving(false); }
+        }}
+      />}
     </div>
   );
 }

@@ -99,6 +99,28 @@ describe("AI Brain authenticated forwarding", () => {
     expect(response.headers.get("Content-Type")).toBe("text/event-stream");
     expect(await response.text()).toBe(bytes);
   });
+  test("saved AI Brain settings supply the endpoint and model after authorization", async () => {
+    const s = setup();
+    const response = await handleHrBrain(request(), {
+      ...s.deps,
+      apiKey: async () => "fixture-only-credential",
+      baseUrl: async () => "https://api.bsmengg.com/v1",
+      model: async () => "saved-brain-model",
+    });
+    expect(response.status).toBe(200);
+    expect(s.forwarded()?.url).toBe("https://api.bsmengg.com/v1/chat/completions");
+    expect(JSON.parse(String(s.forwarded()?.init?.body)).model).toBe("saved-brain-model");
+  });
+  test("unauthorized requests never read saved AI Brain credentials", async () => {
+    const s = setup({ signedIn: false });
+    let reads = 0;
+    const response = await handleHrBrain(request(), {
+      ...s.deps,
+      apiKey: async () => { reads++; return undefined; },
+    });
+    expect(response.status).toBe(401);
+    expect(reads).toBe(0);
+  });
   test("calls Worker fetch unbound to avoid Illegal invocation", async () => {
     const s = setup();
     let invoked = false;

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Brain, Loader2, Play, RotateCcw } from "lucide-react";
+import { Brain, Loader2, Play, RotateCcw, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { callHrBrain } from "@/lib/hrBrain";
 
-export function HrBrainTest() {
+export function HrBrainTest({ onEdit }: { onEdit?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; model: string } | null>(null);
   const [error, setError] = useState("");
@@ -24,9 +24,12 @@ export function HrBrainTest() {
     <section className="space-y-4 border-t pt-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-semibold"><Brain className="size-5 text-primary" />AI Brain</h2>
+        <div className="flex flex-wrap gap-2">
+        {onEdit && <Button variant="outline" disabled={busy} onClick={onEdit}><Pencil className="size-4" />Edit</Button>}
         <Button variant="outline" disabled={busy} onClick={test}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}Test AI Brain
         </Button>
+        </div>
       </div>
       {error && <div role="alert" className="space-y-2 border-l-2 border-destructive bg-muted/40 p-3 text-sm">
         <p className="font-semibold text-destructive">AI Brain test failed</p>

@@ -3,8 +3,9 @@ import { HR_BRAIN_BASE_URL, hrBrainBody } from "@/core/hr-brain";
 type Dependencies = {
   verifyUser: (request: Request) => Promise<string | null>;
   isAdmin: (userId: string) => Promise<boolean>;
-  apiKey: () => string | undefined;
-  baseUrl: () => string | undefined;
+  apiKey: () => string | undefined | Promise<string | undefined>;
+  baseUrl: () => string | undefined | Promise<string | undefined>;
+  model?: () => string | undefined | Promise<string | undefined>;
   fetch: typeof fetch;
 };
 
@@ -30,14 +31,16 @@ export async function handleHrBrain(request: Request, deps: Dependencies): Promi
     if (!userId) return json({ error: "Not signed in" }, 401);
     // Only staff roles (checked by the route) can spend this service's credits.
     if (!(await deps.isAdmin(userId))) return json({ error: "Staff only" }, 403);
-    const apiKey = deps.apiKey();
+    const apiKey = await deps.apiKey();
     if (!apiKey) return json({ error: "AI Brain is not configured. Add HR_BRAIN_API_KEY in project secrets." }, 503);
     const raw = await request.text();
     if (raw.length > 1_000_000) return json({ error: "Request is too large" }, 413);
     let body: ReturnType<typeof hrBrainBody>;
     try { body = hrBrainBody(JSON.parse(raw)); }
     catch { return json({ error: "Invalid AI Brain request. Check messages and generation options." }, 400); }
-    const baseUrl = (deps.baseUrl() || HR_BRAIN_BASE_URL).replace(/\/+$/, "");
+    const baseUrl = ((await deps.baseUrl()) || HR_BRAIN_BASE_URL).replace(/\/+$/, "");
+    const model = await deps.model?.();
+    if (model) body.model = model;
     if (new URL(baseUrl).protocol !== "https:") return json({ error: "AI Brain base URL must use HTTPS" }, 503);
     // Worker fetch requires an unbound invocation, not deps.fetch() with deps as `this`.
     const fetchUpstream = deps.fetch;
