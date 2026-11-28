@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { leafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
+import { loadLeafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
 
 export type MapPoint = { lat: number; lng: number; label: string };
 
@@ -40,7 +40,9 @@ export function LocationMap({ points, className }: { points: MapPoint[]; classNa
       if (cancelled || !ref.current) return;
       const instance = L.map(ref.current, { attributionControl: true });
       cleanup = () => instance.remove();
-      L.tileLayer(leafletTiles(provider).url, leafletTiles(provider).options).addTo(instance);
+      const tiles = await loadLeafletTiles(provider);
+      if (cancelled) return;
+      L.tileLayer(tiles.url, tiles.options).addTo(instance);
       const markers = points.map((p) => L.marker([p.lat, p.lng]).addTo(instance).bindPopup(p.label));
       const group = L.featureGroup(markers);
       instance.fitBounds(group.getBounds().pad(0.4), { maxZoom: 16 });

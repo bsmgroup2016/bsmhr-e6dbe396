@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { leafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
+import { loadLeafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
 
 export type TrailPoint = { lat: number; lng: number; label?: string; at?: string };
 export type TrailStop = { lat: number; lng: number; minutes: number };
@@ -78,7 +78,9 @@ export function RouteTrailMap({
       if (cancelled || !ref.current) return;
       const instance = L.map(ref.current, { attributionControl: true });
       map = instance;
-      L.tileLayer(leafletTiles(provider).url, leafletTiles(provider).options).addTo(instance);
+      const tiles = await loadLeafletTiles(provider);
+      if (cancelled) return;
+      L.tileLayer(tiles.url, tiles.options).addTo(instance);
 
       const latlngs = path.map((p) => [p.lat, p.lng] as [number, number]);
       const line = L.polyline(latlngs, {

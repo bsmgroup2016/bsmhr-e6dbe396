@@ -1,15 +1,20 @@
 import { useEffect, useState } from "react";
-import { getGoogleMapsKey } from "@/lib/maps-key.functions";
+import { getGoogleMapsKey, getMapboxToken } from "@/lib/maps-key.functions";
 
 export type MapProvider = "osm" | "google" | "mapbox";
 
-/** Mapbox public (pk.) token — browser-safe, restrict to app domains in Mapbox. */
-export const MAPBOX_PUBLIC_TOKEN = "pk.eyJ1IjoiY3JlYXRpdmVuaWxveXNnLWVuZyIsImEiOiJjbXd4cXdpcTcwMWtwMnhxMjZhYWd1M2ZjIn0.C8xKuVOAwEpmAmGCA65Glg";
 
 /** Leaflet raster tile settings for the chosen non-Google provider. */
-export function leafletTiles(p: MapProvider): { url: string; options: Record<string, unknown> } {
-  if (p === "mapbox") return { url: `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${MAPBOX_PUBLIC_TOKEN}`, options: { maxZoom: 19, tileSize: 512, zoomOffset: -1, attribution: "© Mapbox © OpenStreetMap contributors" } };
+export function leafletTiles(p: MapProvider, mapboxToken = ""): { url: string; options: Record<string, unknown> } {
+  if (p === "mapbox" && mapboxToken) return { url: `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=${encodeURIComponent(mapboxToken)}`, options: { maxZoom: 19, tileSize: 512, zoomOffset: -1, attribution: "© Mapbox © OpenStreetMap contributors" } };
   return { url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", options: { maxZoom: 19, attribution: "© OpenStreetMap contributors" } };
+}
+let mapboxTokenPromise: Promise<string> | null = null;
+/** Tile settings, loading the Mapbox token from the server when Mapbox is chosen (falls back to OSM if missing). */
+export async function loadLeafletTiles(p: MapProvider) {
+  if (p !== "mapbox") return leafletTiles(p);
+  mapboxTokenPromise ??= getMapboxToken().then((r) => r.key).catch(() => { mapboxTokenPromise = null; return ""; });
+  return leafletTiles(p, await mapboxTokenPromise);
 }
 const STORAGE = "map-provider";
 const EVENT = "map-provider-change";

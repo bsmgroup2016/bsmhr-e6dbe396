@@ -50,10 +50,11 @@ async function geocodeOsm(address: string, deadline: number): Promise<GeoPoint |
   return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
 }
 
-/** Last fallback: Mapbox geocoding with the public token, Singapore only. */
+/** Last fallback: Mapbox geocoding with the MAPBOX_TOKEN secret, Singapore only. */
 async function geocodeMapbox(address: string, _deadline: number): Promise<GeoPoint | null> {
-  const { MAPBOX_PUBLIC_TOKEN } = await import("@/components/map-provider");
-  const res = await fetch(`https://api.mapbox.com/search/geocode/v6/forward?country=sg&limit=1&q=${encodeURIComponent(address)}&access_token=${MAPBOX_PUBLIC_TOKEN}`);
+  const token = process.env["MAPBOX_TOKEN"];
+  if (!token) return null;
+  const res = await fetch(`https://api.mapbox.com/search/geocode/v6/forward?country=sg&limit=1&q=${encodeURIComponent(address)}&access_token=${encodeURIComponent(token)}`);
   if (!res.ok) return null;
   const body = (await res.json()) as { features?: Array<{ geometry: { coordinates: [number, number] } }> };
   const c = body.features?.[0]?.geometry.coordinates;
