@@ -50,15 +50,17 @@ function CompanyOverviewCard({
   const data = companyOverview(getEmployees(), getCertifications(), getPayroll(), group ? undefined : company.id);
   const bands = workforceBands(data.workers, assignedIds, dailyContext(getAttendance(), getLeaveRequests()));
   const cardClass = `group relative min-w-0 overflow-hidden rounded-lg border p-5 shadow-card transition-shadow hover:shadow-elegant focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${group ? "border-primary bg-gradient-primary text-primary-foreground" : brand || "border-border bg-card text-card-foreground"}`;
-  const body = (
-    <>
-      <div className="flex items-start gap-3">
+  const header = (
+    <div className="flex items-start gap-3">
         <div className={`flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg ${colored ? "bg-background/70" : "bg-primary/10 text-primary"}`}>
           {group ? <Building2 className="size-6" /> : <R2Image src={company.logoUrl} alt={`${company.name} logo`} className="size-full object-contain" fallback={<span className="text-xs font-bold">{company.code}</span>} />}
         </div>
         <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-bold">{company.name}</h2><p className={`mt-1 text-xs ${colored ? "text-current/70" : "text-muted-foreground"}`}>{group ? `${companyCount} companies` : `${data.workers.length} workers`} · {group ? `${data.workers.length} workers` : "Company overview"}</p></div>
         <ArrowUpRight className="size-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5" />
       </div>
+  );
+  const body = (
+    <>
       <div className="mt-4 space-y-1 text-[11px] font-bold uppercase tracking-wide">
         {[
           { label: "No of Live Worker", value: bands.live, tone: "worker-band-live" },
@@ -89,14 +91,16 @@ function CompanyOverviewCard({
     return (
       <div className={cardClass}>
         <Link to="/companies/$id" params={{ id: group ? company.id : companySlug(company) }} aria-label={`Open ${company.name} dashboard`} className="block rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-          {body}
+          {header}
         </Link>
+        {body}
         <div className={`mt-4 flex flex-wrap gap-2 border-t pt-4 ${colored ? "border-current/20" : "border-border"}`}>{actions(company)}</div>
       </div>
     );
   }
   return (
     <Link to="/companies/$id" params={{ id: group ? company.id : companySlug(company) }} aria-label={`Open ${company.name} dashboard`} className={cardClass}>
+      {header}
       {body}
     </Link>
   );
