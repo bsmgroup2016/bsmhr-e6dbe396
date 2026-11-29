@@ -11,7 +11,7 @@ import { activeAssignedEmployeeIds, workforceBands } from "@/lib/availability";
 import type { Company } from "@/lib/types";
 import { companySlug } from "@/lib/company-slug";
 
-type OverviewEntity = Pick<Company, "id" | "name" | "code"> & { logoUrl?: string };
+type OverviewEntity = Pick<Company, "id" | "name" | "code" | "legalName"> & { logoUrl?: string };
 
 export function CompanyOverviewCards({
   includeGroup = true,
@@ -23,7 +23,7 @@ export function CompanyOverviewCards({
   const companies = orderedCompanies(getCompanies());
   const assignedIds = activeAssignedEmployeeIds(getAssignments());
   const entities: OverviewEntity[] = [
-    ...(includeGroup ? [{ id: "group", name: "BSM Group", code: "BSM" } satisfies OverviewEntity] : []),
+    ...(includeGroup ? [{ id: "group", name: "BSM Group", code: "BSM", legalName: "BSM Group" } satisfies OverviewEntity] : []),
     ...companies,
   ];
   return (
@@ -84,7 +84,7 @@ function CompanyOverviewCard({
           />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{company.name}</p>
+          <p className="line-clamp-2 text-sm font-semibold">{company.legalName || company.name}</p>
           <p className={`truncate text-[11px] ${colored ? "opacity-75" : "text-muted-foreground"}`}>
             {group ? `All ${companyCount} companies` : `P-File prefix ${company.code}`}
           </p>
@@ -190,7 +190,7 @@ function CompanyOverviewCard({
       <Link
         to="/companies/$id"
         params={{ id: group ? company.id : companySlug(company) }}
-        aria-label={`Open ${company.name} dashboard`}
+        aria-label={`Open ${company.legalName || company.name} dashboard`}
         className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {header}
