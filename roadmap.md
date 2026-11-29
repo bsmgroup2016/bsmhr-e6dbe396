@@ -1,5 +1,10 @@
 # Full-section UI/UX and workflow audit
 
+## Remove Mapbox
+
+- [ ] Remove Mapbox from map controls, tile loading, server geocoding and token access; preserve Google/OSM and normalize retired browser choices.
+- [ ] Delete the unused project token and verify focused regressions and preview checks.
+
 ## Inline claim-sheet preview
 
 - [x] Show the exact generated template automatically in Claim sheet step 3, retaining existing workbook calculations and download behavior.

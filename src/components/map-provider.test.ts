@@ -1,16 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { leafletTiles } from "./map-provider";
+import { leafletTiles, loadLeafletTiles, resolveMapProvider } from "./map-provider";
 
 describe("map tile settings per provider", () => {
-  test("Mapbox uses Mapbox tiles with the public token and keeps the credit", () => {
-    const t = leafletTiles("mapbox", "pk.test");
-    expect(t.url).toContain("api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x");
-    expect(t.url).toContain("access_token=pk.test");
-    expect(String(t.options.attribution)).toContain("Mapbox");
-    expect(String(t.options.attribution)).toContain("OpenStreetMap");
+  test("retired browser preference resolves to OpenStreetMap", () => {
+    expect(resolveMapProvider("mapbox")).toBe("osm");
   });
-  test("Mapbox without a token falls back to OpenStreetMap tiles", () => {
-    expect(leafletTiles("mapbox").url).toContain("tile.openstreetmap.org");
+  test("existing Google and OSM preferences remain supported", () => {
+    expect(resolveMapProvider("google")).toBe("google");
+    expect(resolveMapProvider("osm")).toBe("osm");
+    expect(resolveMapProvider(null)).toBe("osm");
+  });
+  test("shared asynchronous tile loader uses OSM without a token", async () => {
+    expect(await loadLeafletTiles("osm")).toEqual(leafletTiles("osm"));
   });
   test("OpenStreetMap stays on free OpenStreetMap tiles with no key", () => {
     const t = leafletTiles("osm");

@@ -1,7 +1,7 @@
 /**
  * Automatic project/site assignment from a worker's check-in GPS.
  * Site coordinates persist on the sites row (geocoded from the address with
- * Google first, OpenStreetMap second, Mapbox last; refreshed after 30 days).
+ * Google first, OpenStreetMap second; refreshed after 30 days).
  * Exactly one site in range → assignment
  * moves there; several → the worker chooses; history rows are kept (Transferred).
  */
@@ -21,7 +21,7 @@ export type AutoAssignResult =
 type GeoPoint = { lat: number; lng: number };
 
 /**
- * Fallback chain follows GEOCODE_ORDER: Google → OpenStreetMap → Mapbox.
+ * Fallback chain follows GEOCODE_ORDER: Google → OpenStreetMap.
  * The deadline bounds worst-case latency so a check-in never waits on a
  * slow or dead provider.
  */
@@ -38,7 +38,7 @@ let lastNominatim = 0;
 /** Second fallback: free OpenStreetMap Nominatim, Singapore only, 1 req/sec policy. */
 async function geocodeOsm(address: string, deadline: number): Promise<GeoPoint | null> {
   const wait = Math.max(0, 1100 - (Date.now() - lastNominatim));
-  if (Date.now() + wait > deadline) return null; // no time left — fall through to Mapbox
+  if (Date.now() + wait > deadline) return null; // no time left for another request
   if (wait) await new Promise((r) => setTimeout(r, wait));
   lastNominatim = Date.now();
   const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=sg&limit=1&q=${encodeURIComponent(address)}`, {
@@ -48,17 +48,6 @@ async function geocodeOsm(address: string, deadline: number): Promise<GeoPoint |
   const body = (await res.json()) as Array<{ lat: string; lon: string }>;
   const hit = Array.isArray(body) ? body[0] : undefined;
   return hit ? { lat: Number(hit.lat), lng: Number(hit.lon) } : null;
-}
-
-/** Last fallback: Mapbox geocoding with the MAPBOX_TOKEN secret, Singapore only. */
-async function geocodeMapbox(address: string, _deadline: number): Promise<GeoPoint | null> {
-  const token = process.env["MAPBOX_TOKEN"];
-  if (!token) return null;
-  const res = await fetch(`https://api.mapbox.com/search/geocode/v6/forward?country=sg&limit=1&q=${encodeURIComponent(address)}&access_token=${encodeURIComponent(token)}`);
-  if (!res.ok) return null;
-  const body = (await res.json()) as { features?: Array<{ geometry: { coordinates: [number, number] } }> };
-  const c = body.features?.[0]?.geometry.coordinates;
-  return c ? { lat: c[1], lng: c[0] } : null;
 }
 
 /** First choice: Google geocoding, Singapore only. */
@@ -75,7 +64,6 @@ async function geocodeGoogle(address: string, _deadline: number): Promise<GeoPoi
 const GEOCODERS: Record<(typeof GEOCODE_ORDER)[number], (address: string, deadline: number) => Promise<GeoPoint | null>> = {
   google: geocodeGoogle,
   osm: geocodeOsm,
-  mapbox: geocodeMapbox,
 };
 
 export async function loadSiteGeos(): Promise<SiteGeo[] | { reason: string }> {

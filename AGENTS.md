@@ -51,5 +51,5 @@
 - SMTP uses one runtime-selected adapter with a lazy native socket bridge and bundled Node mailer; the default Cloudflare build remains unchanged while build:node adds an external VPS target.
 - The standalone AI Brain editor reuses its existing OCR integration record and admin API; its test/advisory route resolves that saved URL, model and hidden key after authorization so edits affect real requests without duplicate settings.
 - PWA Workbox settings live in scripts/pwa-workbox-options.mjs; build:node regenerates sw.js in .output/public after Nitro moves client files, because vite-plugin-pwa runs too early to see them there.
-- Mapbox token comes only from the MAPBOX_TOKEN secret via getMapboxToken/process.env, never source, because GitHub push protection rejects committed tokens.
+- Map views share a Google/OSM provider allowlist and normalize retired browser preferences to OSM, preventing stale choices from loading removed services.
 - Node builds serve /sw.js through src/routes/sw[.]js.ts (reads .output/public/sw.js from the working directory) and inline the Workbox runtime, because Nitro's static asset list is fixed before the worker is generated.
