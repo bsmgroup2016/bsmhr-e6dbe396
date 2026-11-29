@@ -7,6 +7,7 @@ import { getCompanies, getEmployees, getCertifications, getPayroll, getAssignmen
 import { dailyContext } from "@/lib/availability";
 import { activeAssignedEmployeeIds, workforceBands } from "@/lib/availability";
 import type { Company } from "@/lib/types";
+import { companySlug } from "@/lib/company-slug";
 
 type OverviewEntity = Pick<Company, "id" | "name" | "code"> & { logoUrl?: string };
 
@@ -87,13 +88,15 @@ function CompanyOverviewCard({
   if (actions) {
     return (
       <div className={cardClass}>
-        {body}
+        <Link to="/companies/$id" params={{ id: group ? company.id : companySlug(company) }} aria-label={`Open ${company.name} dashboard`} className="block rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+          {body}
+        </Link>
         <div className={`mt-4 flex flex-wrap gap-2 border-t pt-4 ${colored ? "border-current/20" : "border-border"}`}>{actions(company)}</div>
       </div>
     );
   }
   return (
-    <Link to="/companies/$id" params={{ id: company.id }} aria-label={`Open ${company.name} dashboard`} className={cardClass}>
+    <Link to="/companies/$id" params={{ id: group ? company.id : companySlug(company) }} aria-label={`Open ${company.name} dashboard`} className={cardClass}>
       {body}
     </Link>
   );
