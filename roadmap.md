@@ -2,8 +2,8 @@
 
 ## Remove Mapbox
 
-- [ ] Remove Mapbox from map controls, tile loading, server geocoding and token access; preserve Google/OSM and normalize retired browser choices.
-- [ ] Delete the unused project token and verify focused regressions and preview checks.
+- [x] Remove Mapbox from map controls, tile loading, server geocoding and token access; preserve Google/OSM and normalize retired browser choices.
+- [x] Delete the unused project token; 14 focused tests pass and preview build is clean. Both actual map components render OSM tiles at 1206/390px, migrate retired browser choices and make no Mapbox requests in isolated browser checks. Read attendance maps, live driver maps/replay, check-in auto-assignment and chosen-site API; database/settings/settled records unchanged. Signed-in and deployed VPS checks remain outside this isolated verification.
 
 ## Inline claim-sheet preview
 
