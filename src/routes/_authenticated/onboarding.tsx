@@ -28,6 +28,9 @@ import type { Employee } from "@/lib/types";
 import type { ImportColumn } from "@/lib/xlsx";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
+  validateSearch: (search: Record<string, unknown>): { company?: string } => ({
+    company: typeof search.company === "string" && search.company ? search.company : undefined,
+  }),
   head: () => ({ meta: [
     { title: "Onboard & Issuence | BSM Workforce" },
     { name: "description", content: "Manage IPA registration, Onboard bookings, completion and MOM Work Permit issuance." },
@@ -51,13 +54,15 @@ const columns: ImportColumn[] = [
 const norm = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function OnboardingPage() {
+  const routeSearch = Route.useSearch();
   const [employees, setEmployees] = useState(getEmployees);
   useEffect(() => subscribe(() => setEmployees(getEmployees())), []);
-  const [demo, setDemo] = useState(true);
+  // A card link names a real company, so it opens the live records instead of the sample set.
+  const [demo, setDemo] = useState(routeSearch.company === undefined);
   const [demoEmployees, setDemoEmployees] = useState(() => createOnboardingDemo());
   const companies = demo ? DEMO_COMPANIES : getCompanies();
   const [search, setSearch] = useState("");
-  const [company, setCompany] = useState("all");
+  const [company, setCompany] = useState(routeSearch.company ?? "all");
   const [stage, setStage] = useState("all");
   const [create, setCreate] = useState(false);
   const [editing, setEditing] = useState<Employee | null>(null);

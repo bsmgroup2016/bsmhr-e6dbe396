@@ -95,6 +95,9 @@ const PAYROLL_IMPORT_COLUMNS: ImportColumn[] = [
 ];
 
 export const Route = createFileRoute("/_authenticated/payroll")({
+  validateSearch: (search: Record<string, unknown>): { company?: string } => ({
+    company: typeof search.company === "string" && search.company ? search.company : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Payroll & CPF Management | BSM Engineering" },
@@ -115,7 +118,7 @@ export default function PayrollPage() {
   const [search, setSearch] = useState("");
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [statusFilter, setStatusFilter] = useState<PayrollStatus | "all">("all");
-  const [companyFilter, setCompanyFilter] = useState<string>(getCurrentCompany() || "all");
+  const [companyFilter, setCompanyFilter] = useState<string>(Route.useSearch().company ?? (getCurrentCompany() || "all"));
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [payslipOf, setPayslipOf] = useState<PayrollEntry | null>(null);
 

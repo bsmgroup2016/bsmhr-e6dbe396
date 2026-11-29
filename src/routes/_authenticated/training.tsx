@@ -28,6 +28,9 @@ import type { TrainingCourse, TrainingRecord, SafetyIncident } from "@/lib/types
 import { COURSE_GROUPS, missingCourses } from "@/core/training-courses";
 
 export const Route = createFileRoute("/_authenticated/training")({
+  validateSearch: (search: Record<string, unknown>): { company?: string } => ({
+    company: typeof search.company === "string" && search.company ? search.company : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Training & Safety — BSM Workforce & Operations" },
@@ -71,7 +74,9 @@ const emptyIncident = {
 
 
 export default function TrainingPage() {
-  const companyId = getCurrentCompany();
+  // A company card link may name the company; "all" keeps the company-wide view.
+  const companyParam = Route.useSearch().company;
+  const companyId = companyParam === "all" ? "" : (companyParam ?? getCurrentCompany());
   const [courses, setCourses] = useState(getCourses());
   const [records, setRecords] = useState(getTrainings());
   const [incidents, setIncidents] = useState(getIncidents());

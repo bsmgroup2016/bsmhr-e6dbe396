@@ -24,6 +24,10 @@ import { exportRows } from "@/lib/xlsx";
 import { employeeSlugById } from "@/lib/employee-slug";
 
 export const Route = createFileRoute("/_authenticated/compliance")({
+  validateSearch: (search: Record<string, unknown>): { company?: string; category?: string } => ({
+    company: typeof search.company === "string" && search.company ? search.company : undefined,
+    category: typeof search.category === "string" && search.category ? search.category : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Compliance & Expiry — BSM Workforce & Operations" },
@@ -49,12 +53,15 @@ export default function CompliancePage() {
   const [, rerender] = useState(0);
   useEffect(() => subscribe(() => rerender(v => v + 1)), []);
   const employees = getEmployees(), documents = getDocuments();
-  const companyId = getCurrentCompany();
+  const routeSearch = Route.useSearch();
+  // A company card link may name the company and the category to open; without them the
+  // page keeps following the currently selected company.
+  const companyId = routeSearch.company === "all" ? undefined : (routeSearch.company ?? getCurrentCompany());
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>(routeSearch.category ?? "all");
   const [severityFilter, setSeverityFilter] = useState<ComplianceSeverity | "all">("all");
   const [windowFilter, setWindowFilter] = useState<string>("90");
-  const [tab, setTab] = useState<"permits" | "expiry" | "missing">("permits");
+  const [tab, setTab] = useState<"permits" | "expiry" | "missing">(routeSearch.category ? "expiry" : "permits");
 
   const items = useMemo(() => {
     const all = buildComplianceItems(employees, documents);
