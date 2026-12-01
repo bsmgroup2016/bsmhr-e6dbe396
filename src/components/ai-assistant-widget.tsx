@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
-import { hasAssignedRole } from "@/core/access";
+import { canUseHrAgent } from "@/core/access";
 
 const STARTERS = [
   "Leave policy help",
@@ -25,7 +25,7 @@ export function AiAssistantWidget() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
 
-  if (!user || !hasAssignedRole(roles)) return null;
+  if (!user || !canUseHrAgent(roles)) return null;
 
   const send = (text = input) => {
     if (!text.trim() || busy) return;

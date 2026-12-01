@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { userRoles } from "@/lib/r2.server";
+import { canUseHrAgent } from "@/core/access";
 import { z } from "zod";
 import { verifyUser } from "@/lib/r2.server";
 import { getSupabaseConfig } from "@/lib/supabase-config";
@@ -22,6 +24,7 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       GET: async ({ request }) => {
         const userId = await verifyUser(request);
+        if (userId && !canUseHrAgent(await userRoles(userId))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!userId) return Response.json({ error: "Please sign in." }, { status: 401 });
         const { activeProviders } = await import("@/lib/api-integrations.server");
         const list = await activeProviders("chatbot").catch(() => []);
@@ -29,6 +32,7 @@ export const Route = createFileRoute("/api/chat")({
       },
       POST: async ({ request }) => {
         const userId = await verifyUser(request);
+        if (userId && !canUseHrAgent(await userRoles(userId))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         const auth = request.headers.get("authorization");
         if (!userId || !auth) return Response.json({ error: "Please sign in to use the assistant." }, { status: 401 });
         const parsed = Body.safeParse(await request.json().catch(() => null));

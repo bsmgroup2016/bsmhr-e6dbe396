@@ -36,3 +36,19 @@ describe("Account role access", () => {
     expect(canAccess("/workforce/123", ["accounts"])).toBe(false);
   });
 });
+describe("HR Agent access", () => {
+  test("allows admin, HR, accounts and manager", async () => {
+    const { canUseHrAgent, canAccess } = await import("./access");
+    for (const r of ["admin", "hr", "accounts", "manager"]) {
+      expect(canUseHrAgent([r])).toBe(true);
+      expect(canAccess("/hr-agent", [r])).toBe(true);
+    }
+  });
+  test("blocks workers and other roles", async () => {
+    const { canUseHrAgent, canAccess } = await import("./access");
+    for (const r of ["employee", "driver", "supervisor", "client_user", "it"]) {
+      expect(canUseHrAgent([r])).toBe(false);
+      expect(canAccess("/hr-agent", [r])).toBe(false);
+    }
+  });
+});
