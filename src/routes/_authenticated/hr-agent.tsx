@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, MessageSquare, Plus, Trash2, RotateCcw, SendHorizontal, User } from "lucide-react";
+import { Bot, MessageSquare, Plus, Trash2, RotateCcw, Sparkles, User } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ChatComposer, FileChips } from "@/components/chat-composer";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -24,19 +25,15 @@ const STARTERS = [
 
 function HrAgentPage() {
   const { user } = useAuth();
-  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded } = useHrChat(user?.id);
-  const [input, setInput] = useState("");
+  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded, model, models, setModel } = useHrChat(user?.id);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
   useEffect(() => { if (!busy) inputRef.current?.focus(); }, [busy]);
 
-  const submit = (text: string) => {
-    if (!text.trim() || busy) return;
-    setInput("");
-    send(text);
-  };
+  const submit = (text: string) => send(text);
+
 
   return (
     <AppShell>
@@ -65,9 +62,23 @@ function HrAgentPage() {
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-primary" />
             <h1 className="font-semibold">HR Agent</h1>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Same chat as the HR Assistant button</span>
           </div>
+          <div className="flex items-center gap-2">
+          <Select value={model} onValueChange={setModel} disabled={busy}>
+            <SelectTrigger className="h-8 w-[200px] text-xs" aria-label="Model"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto"><span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Auto (Best Available)</span></SelectItem>
+              {models.length > 0 && <SelectSeparator />}
+              {models.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel className="text-xs">Models</SelectLabel>
+                  {models.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}{m.model ? ` · ${m.model}` : ""}</SelectItem>)}
+                </SelectGroup>
+              )}
+            </SelectContent>
+          </Select>
           <Button size="sm" variant="outline" onClick={clear} className="gap-1 md:hidden"><Plus className="h-4 w-4" />New chat</Button>
+          </div>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -89,7 +100,7 @@ function HrAgentPage() {
                     {m.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
                   </div>
                   <div className={cn("min-w-0 max-w-[85%] text-sm", m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground" : "ai-md pt-1")}>
-                    {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
+                    {m.role === "user" ? <>{m.content}<FileChips files={m.files} /></> : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
                   </div>
                 </div>
               ))}
@@ -109,20 +120,9 @@ function HrAgentPage() {
           )}
         </div>
 
-        <form onSubmit={(e) => { e.preventDefault(); submit(input); }} className="border-t p-3">
-          <div className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border bg-background p-2">
-            <Textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(input); } }}
-              placeholder="Message HR Agent..."
-              rows={1}
-              className="max-h-40 min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
-            />
-            <Button type="submit" size="icon" disabled={busy || !input.trim()} aria-label="Send"><SendHorizontal className="h-4 w-4" /></Button>
-          </div>
-        </form>
+        <div className="border-t p-3">
+          <ChatComposer ref={inputRef} busy={busy} placeholder="Message HR Agent... (attach images, PDF, Excel)" onSend={send} className="mx-auto max-w-3xl" />
+        </div>
        </div>
       </div>
     </AppShell>

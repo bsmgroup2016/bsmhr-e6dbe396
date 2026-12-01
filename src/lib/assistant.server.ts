@@ -234,16 +234,19 @@ const SYSTEM =
   "Keep it short and scannable: no filler, no slang, no emojis, no repeated text, never show raw JSON, table names, column names, IDs or tool names. " +
   "If nothing is found, say so clearly and suggest the next step. End with one short 'Next step' line only when an action is needed.";
 
-export type ChatMsg = { role: "user" | "assistant"; content: string };
+export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ChatMsg = { role: "user" | "assistant"; content: string | ChatPart[] };
 
-export async function runAssistant(messages: ChatMsg[], auth: string, anon: string, userId?: string, options: { engine?: AssistantEngine } = {}) {
+export async function runAssistant(messages: ChatMsg[], auth: string, anon: string, userId?: string, options: { engine?: AssistantEngine; providerId?: string } = {}) {
   const { knowledgePrompt } = await import("./ai-training.server");
   const useBrain = options.engine === "hr-brain";
   const [list, trained] = await Promise.all([useBrain ? Promise.resolve([]) : providers(), knowledgePrompt()]);
   if (!useBrain && list.length === 0) throw new Error("AI Assistant keys are not set yet");
   const today = new Date().toISOString().slice(0, 10);
   const convo: Record<string, unknown>[] = [{ role: "system", content: `${SYSTEM} Today is ${today}.${trained}` }, ...messages];
-  let ordered = list;
+  const pinned = options.providerId ? list.filter((p) => p.id === options.providerId) : [];
+  if (options.providerId && !pinned.length && !useBrain) throw new Error("The selected model is not available.");
+  let ordered = pinned.length ? pinned : list;
   let providerName = "";
       for (let step = 0; step < 8; step++) {
         const result = useBrain
@@ -254,7 +257,7 @@ export async function runAssistant(messages: ChatMsg[], auth: string, anon: stri
         providerName = p.name;
         if (!useBrain) {
           const won = p as (typeof list)[number];
-          ordered = [won, ...list.filter((candidate) => candidate.id !== won.id)];
+          if (!pinned.length) ordered = [won, ...list.filter((candidate) => candidate.id !== won.id)];
         }
         const msg = json.choices?.[0]?.message;
         if (!msg) throw new Error(`${p.name}: empty reply`);

@@ -1,7 +1,9 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { ChatAttachment } from "@/lib/chat-attachments";
 
-export type HrChatMsg = { role: "user" | "assistant"; content: string };
+export type HrChatMsg = { role: "user" | "assistant"; content: string; files?: string[] };
+export type HrModel = { id: string; name: string; model: string };
 export type HrThread = { id: string; title: string; updatedAt: number; messages: HrChatMsg[] };
 type State = {
   threads: HrThread[];
@@ -10,10 +12,12 @@ type State = {
   error: string;
   loaded: boolean;
   owner: string | null;
+  model: string;
+  models: HrModel[];
 };
 
 // Shared by the floating HR Assistant and the HR Agent page; history is saved per user.
-let state: State = { threads: [], activeId: null, busy: false, error: "", loaded: false, owner: null };
+let state: State = { threads: [], activeId: null, busy: false, error: "", loaded: false, owner: null, model: "auto", models: [] };
 const listeners = new Set<() => void>();
 let ctrl: AbortController | null = null;
 const set = (p: Partial<State>) => { state = { ...state, ...p }; listeners.forEach((l) => l()); };
@@ -35,6 +39,8 @@ async function loadHistory(owner: string) {
     const j = (await res.json()) as { threads: HrThread[] };
     if (state.owner !== owner) return;
     set({ threads: j.threads, loaded: true });
+    const m = await fetch("/api/chat", { headers: await authHeaders() }).then((r) => (r.ok ? r.json() : { models: [] })).catch(() => ({ models: [] }));
+    if (state.owner === owner) set({ models: (m as { models: HrModel[] }).models ?? [] });
   } catch {
     if (state.owner === owner) set({ loaded: true, error: "Could not load chat history." });
   }
@@ -57,54 +63,36 @@ const active = () => state.threads.find((t) => t.id === state.activeId) ?? null;
 const putThread = (t: HrThread) =>
   set({ threads: [t, ...state.threads.filter((x) => x.id !== t.id)] });
 
-async function* readSse(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i: number;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (!line.startsWith("data:")) continue;
-      const data = line.slice(5).trim();
-      if (data === "[DONE]") return;
-      try {
-        const j = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
-        const t = j.choices?.[0]?.delta?.content;
-        if (t) yield t;
-      } catch { /* partial line */ }
-    }
-  }
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
+function toPayload(history: HrChatMsg[], attach: ChatAttachment[]) {
+  return history.slice(-40).map((m, i, arr) => {
+    if (i !== arr.length - 1 || !attach.length) return { role: m.role, content: m.content || "(attachment)" };
+    const docs = attach.filter((a) => a.kind === "file").map((a) => `\n\n--- Attached file: ${a.name} ---\n${a.text ?? ""}`).join("");
+    const parts: Part[] = [{ type: "text", text: (m.content || "Please review the attachment.") + docs }];
+    for (const a of attach) if (a.kind === "image" && a.dataUrl) parts.push({ type: "image_url", image_url: { url: a.dataUrl } });
+    return { role: m.role, content: parts };
+  });
 }
 
-async function run(thread: HrThread) {
+async function run(thread: HrThread, attach: ChatAttachment[] = []) {
   const history = thread.messages;
   putThread(thread);
   set({ error: "", busy: true, activeId: thread.id });
   const c = new AbortController();
   ctrl = c;
-  let text = "";
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-      body: JSON.stringify({ messages: history.slice(-40) }),
+      body: JSON.stringify({ messages: toPayload(history, attach), model: state.model }),
       signal: c.signal,
     });
-    if (!res.ok || !res.body) {
-      const j = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(j.error || "The assistant is unavailable right now.");
-    }
-    for await (const chunk of readSse(res.body)) {
-      if (ctrl !== c) return;
-      text += chunk;
-      putThread({ ...thread, messages: [...history, { role: "assistant", content: text }] });
-    }
-    if (!text) throw new Error("The assistant returned an empty reply.");
+    const j = (await res.json().catch(() => ({}))) as { reply?: string; error?: string };
+    if (!res.ok) throw new Error(j.error || "The assistant is unavailable right now.");
+    if (!j.reply?.trim()) throw new Error("The assistant returned an empty reply.");
+    if (ctrl !== c) return;
+    putThread({ ...thread, messages: [...history, { role: "assistant", content: j.reply }] });
   } catch (e) {
     if ((e as Error).name !== "AbortError") set({ error: (e as Error).message || "Something went wrong." });
   } finally {
@@ -118,14 +106,15 @@ async function run(thread: HrThread) {
 }
 
 const actions = {
-  send: (text: string) => {
+  send: (text: string, attach: ChatAttachment[] = []) => {
     const t = text.trim();
-    if (!t || state.busy) return;
+    if ((!t && !attach.length) || state.busy) return;
+    const files = attach.length ? attach.map((a) => a.name) : undefined;
     const cur = active();
     const thread: HrThread = cur
-      ? { ...cur, updatedAt: Date.now(), messages: [...cur.messages, { role: "user", content: t }] }
-      : { id: newId(), title: t.slice(0, 60), updatedAt: Date.now(), messages: [{ role: "user", content: t }] };
-    void run(thread);
+      ? { ...cur, updatedAt: Date.now(), messages: [...cur.messages, { role: "user", content: t, files }] }
+      : { id: newId(), title: (t || files![0]!).slice(0, 60), updatedAt: Date.now(), messages: [{ role: "user", content: t, files }] };
+    void run(thread, attach);
   },
   retry: () => {
     const cur = active();
@@ -134,6 +123,7 @@ const actions = {
     while (h.length && h[h.length - 1]!.role === "assistant") h.pop();
     if (h.length) void run({ ...cur, messages: h, updatedAt: Date.now() });
   },
+  setModel: (model: string) => set({ model }),
   newChat: () => { if (state.busy) { ctrl?.abort(); ctrl = null; } set({ activeId: null, error: "", busy: false }); },
   select: (id: string) => { if (state.busy) return; set({ activeId: id, error: "" }); },
   remove: async (id: string) => {

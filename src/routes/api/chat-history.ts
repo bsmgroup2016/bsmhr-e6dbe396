@@ -3,7 +3,7 @@ import { z } from "zod";
 import { r2Client, verifyUser } from "@/lib/r2.server";
 
 // Per-user HR Agent chat history, stored as one private JSON file in main R2.
-const Msg = z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20000) });
+const Msg = z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20000), files: z.array(z.string().max(200)).max(10).optional() });
 const Thread = z.object({
   id: z.string().regex(/^[a-z0-9-]{6,40}$/),
   title: z.string().max(120),

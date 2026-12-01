@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import { Link } from "@tanstack/react-router";
 import { Bot, Maximize2, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { hasAssignedRole } from "@/core/access";
@@ -63,7 +63,7 @@ export function AiAssistantWidget() {
                 <div className={m.role === "user"
                   ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm text-primary-foreground"
                   : "ai-md max-w-[90%] rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm"}>
-                  {m.role === "user" ? m.content : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
+                  {m.role === "user" ? <>{m.content}<FileChips files={m.files} /></> : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
                 </div>
               </div>
             ))}
@@ -80,16 +80,8 @@ export function AiAssistantWidget() {
             )}
             <div ref={endRef} />
           </div>
-          <div className="flex gap-2 border-t p-3">
-            <Textarea
-              rows={1}
-              value={input}
-              placeholder="Ask the HR assistant…"
-              className="min-h-10 resize-none"
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            />
-            <Button size="icon" onClick={() => send()} disabled={busy || !input.trim()} aria-label="Send"><Send className="h-4 w-4" /></Button>
+          <div className="border-t p-2">
+            <ChatComposer busy={busy} placeholder="Ask the HR assistant…" onSend={sendText} />
           </div>
         </div>
       )}
