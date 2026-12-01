@@ -38,6 +38,7 @@ export function companyClaimSummaries(sheets: ClaimSheet[], employees: Employee[
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Choose a valid claim month");
   type Bucket = { sheets: ClaimSheet[]; projects: Map<string, SummaryProject & { ids: Set<string> }>; workers: Map<string, SummaryWorker> };
   const byCompany = new Map<string, Bucket>();
+  const seen = new Map<string, { normal: number; ot: number }>();
 
   for (const sheet of sheets) {
     const rows = sheet.snapshot.filter((r) => r.date.startsWith(month) && (r.normalHours || r.otHours));
@@ -45,10 +46,19 @@ export function companyClaimSummaries(sheets: ClaimSheet[], employees: Employee[
     const employee = employees.find((e) => e.id === sheet.employeeId);
     const companyId = sheet.companyId || employee?.companyId || NO_COMPANY;
     const bucket: Bucket = byCompany.get(companyId) ?? { sheets: [], projects: new Map(), workers: new Map() };
-    bucket.sheets.push(sheet);
+    const included: ClaimSheet["snapshot"] = [];
     for (const entry of rows) {
       const where = locate(entry, lookups);
       const workerKey = sheet.employeeId || entry.employeeId || entry.employeeCode?.trim().toUpperCase() || entry.sourceCardId || sheet.id;
+      const duplicateKey = JSON.stringify([companyId, workerKey, entry.date, where.key]);
+      const normal = entry.normalHours || 0, ot = entry.otHours || 0;
+      const prior = seen.get(duplicateKey);
+      if (prior) {
+        if (prior.normal !== normal || prior.ot !== ot) throw new Error(`Conflicting saved claims for ${entry.employeeCode || entry.workerName || workerKey} on ${entry.date} at ${where.label}. Correct the duplicate claims before generating this month's summary.`);
+        continue;
+      }
+      seen.set(duplicateKey, { normal, ot });
+      included.push(entry);
       const project = bucket.projects.get(where.key) ?? { ...where, workers: 0, normalHours: 0, otHours: 0, ids: new Set<string>() };
       project.ids.add(workerKey);
       project.normalHours += entry.normalHours || 0;
@@ -63,6 +73,7 @@ export function companyClaimSummaries(sheets: ClaimSheet[], employees: Employee[
       slot.otHours += entry.otHours || 0;
       bucket.workers.set(workerKey, worker);
     }
+    if (included.length) bucket.sheets.push({ ...sheet, snapshot: included });
     byCompany.set(companyId, bucket);
   }
 

@@ -81,6 +81,7 @@ import { Route as ApiPublicExcelAiRouteImport } from './routes/api/public/excel-
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicHrBrainRouteImport } from './routes/api/public/hr-brain'
 import { Route as ApiPublicLiveChatRouteImport } from './routes/api/public/live-chat'
+import { Route as ApiPublicMonthlyClaimFilesRouteImport } from './routes/api/public/monthly-claim-files'
 import { Route as ApiPublicNotifyLeaveRouteImport } from './routes/api/public/notify-leave'
 import { Route as ApiPublicOcrRouteImport } from './routes/api/public/ocr'
 import { Route as ApiPublicProvisionEmployeeRouteImport } from './routes/api/public/provision-employee'
@@ -493,6 +494,12 @@ const ApiPublicLiveChatRoute = ApiPublicLiveChatRouteImport.update({
   path: '/api/public/live-chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMonthlyClaimFilesRoute =
+  ApiPublicMonthlyClaimFilesRouteImport.update({
+    id: '/api/public/monthly-claim-files',
+    path: '/api/public/monthly-claim-files',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicNotifyLeaveRoute = ApiPublicNotifyLeaveRouteImport.update({
   id: '/api/public/notify-leave',
   path: '/api/public/notify-leave',
@@ -752,6 +759,7 @@ export interface FileRoutesByFullPath {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/hr-brain': typeof ApiPublicHrBrainRoute
   '/api/public/live-chat': typeof ApiPublicLiveChatRoute
+  '/api/public/monthly-claim-files': typeof ApiPublicMonthlyClaimFilesRoute
   '/api/public/notify-leave': typeof ApiPublicNotifyLeaveRoute
   '/api/public/ocr': typeof ApiPublicOcrRoute
   '/api/public/provision-employee': typeof ApiPublicProvisionEmployeeRoute
@@ -861,6 +869,7 @@ export interface FileRoutesByTo {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/hr-brain': typeof ApiPublicHrBrainRoute
   '/api/public/live-chat': typeof ApiPublicLiveChatRoute
+  '/api/public/monthly-claim-files': typeof ApiPublicMonthlyClaimFilesRoute
   '/api/public/notify-leave': typeof ApiPublicNotifyLeaveRoute
   '/api/public/ocr': typeof ApiPublicOcrRoute
   '/api/public/provision-employee': typeof ApiPublicProvisionEmployeeRoute
@@ -972,6 +981,7 @@ export interface FileRoutesById {
   '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/hr-brain': typeof ApiPublicHrBrainRoute
   '/api/public/live-chat': typeof ApiPublicLiveChatRoute
+  '/api/public/monthly-claim-files': typeof ApiPublicMonthlyClaimFilesRoute
   '/api/public/notify-leave': typeof ApiPublicNotifyLeaveRoute
   '/api/public/ocr': typeof ApiPublicOcrRoute
   '/api/public/provision-employee': typeof ApiPublicProvisionEmployeeRoute
@@ -1083,6 +1093,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/hr-brain'
     | '/api/public/live-chat'
+    | '/api/public/monthly-claim-files'
     | '/api/public/notify-leave'
     | '/api/public/ocr'
     | '/api/public/provision-employee'
@@ -1192,6 +1203,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/hr-brain'
     | '/api/public/live-chat'
+    | '/api/public/monthly-claim-files'
     | '/api/public/notify-leave'
     | '/api/public/ocr'
     | '/api/public/provision-employee'
@@ -1302,6 +1314,7 @@ export interface FileRouteTypes {
     | '/api/public/health'
     | '/api/public/hr-brain'
     | '/api/public/live-chat'
+    | '/api/public/monthly-claim-files'
     | '/api/public/notify-leave'
     | '/api/public/ocr'
     | '/api/public/provision-employee'
@@ -1362,6 +1375,7 @@ export interface RootRouteChildren {
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicHrBrainRoute: typeof ApiPublicHrBrainRoute
   ApiPublicLiveChatRoute: typeof ApiPublicLiveChatRoute
+  ApiPublicMonthlyClaimFilesRoute: typeof ApiPublicMonthlyClaimFilesRoute
   ApiPublicNotifyLeaveRoute: typeof ApiPublicNotifyLeaveRoute
   ApiPublicOcrRoute: typeof ApiPublicOcrRoute
   ApiPublicProvisionEmployeeRoute: typeof ApiPublicProvisionEmployeeRoute
@@ -1900,6 +1914,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLiveChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/monthly-claim-files': {
+      id: '/api/public/monthly-claim-files'
+      path: '/api/public/monthly-claim-files'
+      fullPath: '/api/public/monthly-claim-files'
+      preLoaderRoute: typeof ApiPublicMonthlyClaimFilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/notify-leave': {
       id: '/api/public/notify-leave'
       path: '/api/public/notify-leave'
@@ -2360,6 +2381,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicHrBrainRoute: ApiPublicHrBrainRoute,
   ApiPublicLiveChatRoute: ApiPublicLiveChatRoute,
+  ApiPublicMonthlyClaimFilesRoute: ApiPublicMonthlyClaimFilesRoute,
   ApiPublicNotifyLeaveRoute: ApiPublicNotifyLeaveRoute,
   ApiPublicOcrRoute: ApiPublicOcrRoute,
   ApiPublicProvisionEmployeeRoute: ApiPublicProvisionEmployeeRoute,

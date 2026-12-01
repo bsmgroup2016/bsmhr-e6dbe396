@@ -20,5 +20,7 @@ export interface Worker {
   preview: string;
   isPdf: boolean;
   fileName: string;
+  sourceRef?: string;
+  month?: string;
 }
 export interface ClaimDetails { client: string; site: string; month: string }

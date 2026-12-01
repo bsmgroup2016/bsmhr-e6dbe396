@@ -40,7 +40,7 @@ export function StepExport({ workers, details, onBack, onRestart }: { workers: W
   };
   const outs: [string, string, () => void, string][] = [
     ["Download Excel (.xlsx)", "Filled into your template, formulas kept", () => run("x", () => downloadExcel(workers, month, site, details.client), "Claim sheet downloaded"), "x"],
-    ["Save to HR records", "Can be reopened and corrected later", () => run("s", () => saveToRecords(workers, month, site), "Saved to HR records"), "s"],
+    ["Save to HR records", "Can be reopened and corrected later", () => run("s", () => saveToRecords(workers, month, site, details.client), "Saved to HR records"), "s"],
   ];
   return (
     <div>

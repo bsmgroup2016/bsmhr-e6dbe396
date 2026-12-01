@@ -4,6 +4,8 @@ import { AlertTriangle, Building2, Download, Loader2, Search, X } from "lucide-r
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ClaimSalaryAiReview } from "@/components/claim-salary-ai-review";
+import { MonthlyClaimFilesDialog } from "@/components/monthly-claim-files-dialog";
+import { saveMonthlyWorkbook } from "@/lib/monthly-claim-files";
 import { claimSalaryReviewSnapshot } from "@/core/claim-salary-review";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +14,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { companyClaimSummaries, NO_COMPANY, type CompanyClaimSummary } from "@/core/company-claim-summary";
-import { createAllCompanyClaimWorkbook, downloadCompanyClaimWorkbook } from "@/lib/company-claim-export";
+import { createAllCompanyClaimWorkbook, createCompanyClaimWorkbook } from "@/lib/company-claim-export";
 import { claimWorkbookBlob, downloadClaimBlob } from "@/lib/combined-claim-export";
 import { claimCompanyCards, claimSalaryRows, eligibleClaimSummaries } from "@/core/claim-workflow";
 import {
@@ -25,10 +27,10 @@ import {
   isClaimFilterActive,
   type ClaimFilter,
 } from "@/core/claim-filters";
-import { exportRows } from "@/lib/xlsx";
+import { spreadsheetBlob } from "@/lib/xlsx";
 import { buildExcelAiWorkbook } from "@/lib/excel-ai-workbook";
 import { fetchExcelAiPlan } from "@/lib/excel-ai";
-import { getClaimSheets, getClients, getCompanies, getEmployees, getPayroll, getProjects, getSites, subscribe } from "@/lib/store";
+import { ensureStoreCollections, invalidateStoreTable, getClaimSheets, getClients, getCompanies, getEmployees, getPayroll, getProjects, getSites, subscribe } from "@/lib/store";
 
 export const Route = createFileRoute("/_authenticated/claim-workflow")({
   head: () => ({
@@ -82,11 +84,41 @@ function ClaimWorkflowPage() {
   const totalNormal = eligible.reduce((n, s) => n + s.projects.reduce((v, p) => v + p.normalHours, 0), 0);
   const totalOt = eligible.reduce((n, s) => n + s.projects.reduce((v, p) => v + p.otHours, 0), 0);
 
+  async function generateMonth(kind: "summary" | "salary") {
+    setBusy(`monthly-${kind}`);
+    const selectedMonth = month;
+    try {
+      for (const table of ["claim_sheets", "employees", "companies", "payroll_entries", "projects", "sites", "clients"]) invalidateStoreTable(table);
+      await ensureStoreCollections(["claimSheets", "employees", "companies", "payroll", "projects", "sites", "clients"]);
+      const lookups = { projects: getProjects(), sites: getSites(), clients: getClients() };
+      const fullMonth = companyClaimSummaries(getClaimSheets(), getEmployees(), getCompanies(), selectedMonth, lookups);
+      if (!fullMonth.length) throw new Error("No saved claims for this month. Generate and save claim sheets first.");
+      if (fullMonth.some(summary => summary.companyId === NO_COMPANY)) throw new Error("Assign a company to every saved claim before generating the full-month summary.");
+      const rows = claimSalaryRows(fullMonth, getEmployees(), getPayroll(), selectedMonth);
+      if (kind === "salary" && (!rows.length || rows.some(row => row["Net pay (SGD)"] === null))) throw new Error("Prepare one payroll entry for every claimed worker before generating the monthly salary sheet.");
+      const summaryWorkbook = await createAllCompanyClaimWorkbook(fullMonth, getEmployees(), getCompanies(), selectedMonth, lookups);
+      const summaryBlob = await claimWorkbookBlob(summaryWorkbook);
+      const summaryName = `MONTHLY CLAIM SUMMARY - ${selectedMonth}.xlsx`;
+      await saveMonthlyWorkbook(summaryBlob, selectedMonth, "summaries", summaryName);
+      if (kind === "salary") {
+        const name = `MONTHLY SALARY SHEET - ${selectedMonth}.xlsx`;
+        const blob = await spreadsheetBlob([{ name: "SALARY SHEET", rows }]);
+        await saveMonthlyWorkbook(blob, selectedMonth, "salary-sheets", name);
+        downloadClaimBlob(blob, name);
+      } else downloadClaimBlob(summaryBlob, summaryName);
+      toast.success(`${kind === "salary" ? "Monthly salary sheet" : "Full-month claim summary"} saved for ${selectedMonth}`);
+    } catch (reason) { toast.error(reason instanceof Error ? reason.message : "Could not generate the monthly file"); }
+    finally { setBusy(null); }
+  }
+
   async function downloadAll() {
     setBusy("combined");
     try {
       const workbook = await createAllCompanyClaimWorkbook(eligible, getEmployees(), getCompanies(), month, { projects: getProjects(), sites: getSites(), clients: getClients() });
-      downloadClaimBlob(await claimWorkbookBlob(workbook), `${scopeName} COMBINED CLAIM - ${month}.xlsx`);
+      const blob = await claimWorkbookBlob(workbook);
+      const name = `${scopeName} COMBINED CLAIM${hasFilters ? " - FILTERED" : ""} - ${month}.xlsx`;
+      await saveMonthlyWorkbook(blob, month, "summaries", name);
+      downloadClaimBlob(blob, name);
       toast.success("Combined claim sheet downloaded");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not build the combined claim sheet");
@@ -96,7 +128,10 @@ function ClaimWorkflowPage() {
   async function downloadSalary() {
     setBusy("salary");
     try {
-      await exportRows(salaryRows, `SALARY SHEET - ${month}${filterCompanyLabel ? ` - ${filterCompanyLabel}` : ""}.xlsx`, "SALARY SHEET");
+      const name = `SALARY SHEET - ${month}${filterCompanyLabel ? ` - ${filterCompanyLabel}` : ""}${hasFilters ? " - FILTERED" : ""}.xlsx`;
+      const blob = await spreadsheetBlob([{ name: "SALARY SHEET", rows: salaryRows }]);
+      await saveMonthlyWorkbook(blob, month, "salary-sheets", name);
+      downloadClaimBlob(blob, name);
       toast.success("Salary sheet downloaded");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not build the salary sheet");
@@ -118,7 +153,11 @@ function ClaimWorkflowPage() {
   async function download(summary: CompanyClaimSummary) {
     setBusy(summary.companyId);
     try {
-      await downloadCompanyClaimWorkbook(summary, getEmployees(), getCompanies(), month, { projects: getProjects(), sites: getSites(), clients: getClients() });
+      const workbook = await createCompanyClaimWorkbook(summary, getEmployees(), getCompanies(), month, { projects: getProjects(), sites: getSites(), clients: getClients() });
+      const blob = await claimWorkbookBlob(workbook);
+      const name = `${summary.companyCode || summary.companyName} CLAIM SUMMARY${hasFilters ? " - FILTERED" : ""} - ${month}.xlsx`;
+      await saveMonthlyWorkbook(blob, month, "summaries", name);
+      downloadClaimBlob(blob, name);
       toast.success(`${summary.companyName}: Excel downloaded`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not build the Excel");
@@ -133,9 +172,15 @@ function ClaimWorkflowPage() {
   return (
     <AppShell>
       <div className="space-y-4 p-4 md:p-6">
-        <div>
-          <h1 className="text-2xl font-semibold">Salary sheet generator</h1>
-          <p className="text-sm text-muted-foreground">Claim period · {month}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h1 className="text-2xl font-semibold">Salary sheet generator</h1>
+          <p className="text-sm text-muted-foreground">Claim period · {month}</p></div>
+          <MonthlyClaimFilesDialog key={month} month={month} />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy !== null} onClick={() => void generateMonth("summary")}>{busy === "monthly-summary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Generate monthly summary</Button>
+          <Button variant="outline" disabled={busy !== null} onClick={() => void generateMonth("salary")}>{busy === "monthly-salary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Generate monthly salary</Button>
         </div>
 
         <ol className="grid gap-2 sm:grid-cols-3">

@@ -303,3 +303,12 @@
 - [x] Route the chatbot's AI Brain engine to https://api2.bsmengg.com/v1 (optional HR_BRAIN_CHATBOT_BASE_URL override) while OCR and advisory checks keep https://api.bsmengg.com/v1; 18 AI Brain tests pass, typecheck clean.
 - [ ] Store the API key api2.bsmengg.com accepts. Blocker: the saved HR_BRAIN_API_KEY is rejected there with 401, so the owner must supply that 9Router key through the secure secret form.
 - [ ] Verify the chatbot's AI Brain reply in a real signed-in session after the key is stored.
+
+## Monthly claim workspace
+
+- [x] Organize new scans and generated claim/summary/salary files by claim month in the existing R2 buckets; preserve old files and recovery references. Monthly uploads use owner/content keys and hash-verified read-back.
+- [x] Generate and retain a full-month claim summary from refreshed paginated saved claims without search filters; keep multiple projects for the same worker, deduplicate identical rows and block conflicts.
+- [x] Save the existing payroll-based salary workbook in the selected month's folder, after refreshing the full-month summary; downloads also retain monthly files. Month files dialog provides four grouped lists and downloads.
+- [ ] Fill the owner's salary template from the monthly summary. Blocker: awaiting the salary template and its field/calculation mapping.
+- [x] 41 focused tests pass, including 50 projects/200 cards, month isolation, duplicate/conflict rules, existing templates and saved-payroll behavior. Controlled desktop/mobile file dialog renders without overflow; unsigned file-list/upload return 401 and live page redirects to sign-in without errors; preview build is clean.
+- [ ] Verify real signed-in scan → saved claim → full-month summary → salary → R2 read-back/download. Blocker: external authentication cannot mint an authorized sandbox session; controlled UI/tests are not production persistence verification.

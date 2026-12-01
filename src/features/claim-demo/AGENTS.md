@@ -1,0 +1,3 @@
+- Monthly scan copies use the OCR month and content-addressed owner-scoped R2 keys; preserve source references for recovery and reject mixed-month review batches so dates cannot be relabelled silently.
+- Claim generation saves a verified monthly workbook before confirmed relational claim writes; retain other batches/projects and put only small file references in snapshot rows so full-month roll-ups remain queryable.
+- Full-month summary/saved-payroll salary generation refreshes caller-visible paginated collections independently of screen filters; template-based salary calculation stays blocked until the owner supplies its template and rules.

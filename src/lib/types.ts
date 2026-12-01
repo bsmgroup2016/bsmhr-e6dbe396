@@ -484,6 +484,9 @@ export interface TimeCard {
 
 export interface ClaimSheetRow {
   date: string;
+  /** Small R2 references only; never embed workbook or image contents. */
+  claimFileKey?: string;
+  scanFileKey?: string;
   workerName?: string;
   employeeCode?: string;
   sourceCardId?: string;

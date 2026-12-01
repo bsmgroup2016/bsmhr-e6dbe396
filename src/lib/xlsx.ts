@@ -13,7 +13,7 @@ export function timestampedName(base: string, ext: string) {
   return `${base}_${stamp}.${ext}`;
 }
 
-export async function exportSheets(sheets: ExportSheet[], filename: string) {
+export async function spreadsheetBlob(sheets: ExportSheet[]): Promise<Blob> {
   const XLSX = await import("xlsx");
   const workbook = XLSX.utils.book_new();
   for (const sheet of sheets) {
@@ -28,7 +28,16 @@ export async function exportSheets(sheets: ExportSheet[], filename: string) {
     if (widths.length) worksheet["!cols"] = widths;
     XLSX.utils.book_append_sheet(workbook, worksheet, sanitizeSheetName(sheet.name));
   }
-  XLSX.writeFile(workbook, filename);
+  return new Blob([XLSX.write(workbook, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+}
+
+export async function exportSheets(sheets: ExportSheet[], filename: string) {
+  const blob = await spreadsheetBlob(sheets);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export async function exportRows(

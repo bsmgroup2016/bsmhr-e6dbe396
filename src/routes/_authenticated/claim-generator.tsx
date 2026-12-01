@@ -67,7 +67,7 @@ function ClaimGeneratorPage() {
     setProgress({ done: 0, total: 0 }); setFailed([]);
     try {
       await clearPendingTimeCardJobs();
-      const r = await readCards(files, (done, total) => setProgress({ done, total }));
+      const r = await readCards(files, (done, total) => setProgress({ done, total }), details.month);
       setFailed(r.failed);
       if (!r.workers.length) { toast.error("No time cards could be read"); return; }
       workers.forEach((w) => URL.revokeObjectURL(w.preview));

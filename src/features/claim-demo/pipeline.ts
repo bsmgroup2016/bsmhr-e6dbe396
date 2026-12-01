@@ -3,9 +3,11 @@ import { groupTimeCardRows, splitTimeCardFile } from "@/core/time-card-batch";
 import { countedCardHours } from "@/core/time-card-settlement";
 import { matchCardWorker, uniqueCardMatch } from "@/core/time-card-matching";
 import { uploadToR2, fetchR2Blob } from "@/lib/r2";
+import { storedObjectKey, claimMonth, singleCardMonth } from "@/core/monthly-claim-storage";
+import { ensureMonthlyScan, saveMonthlyWorkbook } from "@/lib/monthly-claim-files";
 import { checkClaimWorkbook } from "@/lib/claim-sheet-check";
 import { extractTimeCardData, pendingTimeCardJobs, type TimeCardExtractRow } from "@/lib/ocr";
-import { buildClaimSheetFromCard, deleteClaimSheet, getClaimSheets, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
+import { buildClaimSheetFromCard, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
 import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
 
@@ -60,17 +62,32 @@ function workersFromRows(rows: TimeCardExtractRow[], preview: string, fileName: 
     if (!g.identity.employeeCode) flags.push({ field: "code", reason: "could not read" });
     const low = entries.filter(e => (e.confidence ?? 1) < 0.6).length;
     if (low) flags.push({ field: "name", reason: `${low} day(s) read with low confidence` });
-    const month = first.date.slice(0, 7);
+    const month = singleCardMonth(entries.map(entry => entry.date.slice(0, 7)));
     return { id: crypto.randomUUID(), name, code: tidyCode(g.identity.employeeCode ?? ""), category: (g.entries.find(e => (e as { occupation?: string }).occupation) as { occupation?: string } | undefined)?.occupation ?? "", address: "", flags, days: toDays(month, entries), site: g.identity.siteName ?? "", preview, isPdf: false, fileName, month };
   });
 }
+async function attachMonthlySources(workers: Worker[], ref: string, fileName: string) {
+  const refs = new Map<string, string>();
+  for (const worker of workers) {
+    if (!worker.month) throw new Error("Could not identify this card's claim month");
+    let source = refs.get(worker.month);
+    if (!source) { source = await ensureMonthlyScan(ref, fileName, worker.month); refs.set(worker.month, source); }
+    worker.sourceRef = source;
+    // Reloading a recovered source must update the same claims, not create another batch.
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${storedObjectKey(ref)}|${worker.code}|${worker.name}|${worker.month}`)));
+    const hex = Array.from(digest.slice(0, 16), byte => byte.toString(16).padStart(2, "0")).join("");
+    worker.id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  }
+  return workers;
+}
 function finishRead(workers: Worker[], failed: string[]): ReadResult {
   const months = workers.map(w => (w as Worker & { month?: string }).month).filter((v): v is string => !!v);
+  const month = singleCardMonth(months);
   const sites = workers.map(w => w.site.trim()).filter(Boolean);
   const most = (xs: string[]) => [...xs].sort((a, b) => xs.filter(x => x === b).length - xs.filter(x => x === a).length)[0] ?? "";
   const site = most(sites);
   for (const w of workers) if (!w.site.trim()) w.site = site;
-  return { workers: workers.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })), failed, month: most(months), site };
+  return { workers: workers.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })), failed, month, site };
 }
 
 /** Reopening the same tab reads existing owner-scoped jobs, never reuploads or reruns AI. */
@@ -85,7 +102,7 @@ export async function recoverCards(onProgress: (done: number, total: number) => 
         if (!ocr.ok) throw new Error(ocr.reason);
         const blob = await fetchR2Blob(job.ref);
         const preview = await previewUrl(new File([blob], job.fileName, { type: blob.type }));
-        workers.push(...workersFromRows(ocr.data, preview, job.fileName));
+        workers.push(...await attachMonthlySources(workersFromRows(ocr.data, preview, job.fileName), job.ref, job.fileName));
       } catch (error) { failed.push(`${job.fileName}: ${error instanceof Error ? error.message : "could not recover"}`); }
       onProgress(++done, jobs.length);
     }));
@@ -94,7 +111,8 @@ export async function recoverCards(onProgress: (done: number, total: number) => 
 }
 
 /** Splits PDFs per page, stores each page, reads it with OCR and returns one Worker per card. */
-export async function readCards(files: File[], onProgress: (done: number, total: number) => void): Promise<ReadResult> {
+export async function readCards(files: File[], onProgress: (done: number, total: number) => void, selectedMonth: string): Promise<ReadResult> {
+  claimMonth(selectedMonth);
   const pages: File[] = [];
   const failed: string[] = [];
   for (const f of files) { try { pages.push(...(await splitTimeCardFile(f))); } catch (e) { failed.push(`${f.name}: ${e instanceof Error ? e.message : "could not open"}`); } }
@@ -105,11 +123,12 @@ export async function readCards(files: File[], onProgress: (done: number, total:
   const readPage = async (page: File) => {
     try {
       const previewing = previewUrl(page);
+      // The source stays available for recovery; the monthly copy uses the card's actual OCR month.
       const up = await uploadToR2(page, "time-cards");
       const ocr = await extractTimeCardData(up.url, page.name);
       if (!ocr.ok) throw new Error(ocr.reason);
       const preview = await previewing;
-      workers.push(...workersFromRows(ocr.data, preview, page.name));
+      workers.push(...await attachMonthlySources(workersFromRows(ocr.data, preview, page.name), up.url, page.name));
     } catch (e) { failed.push(`${page.name}: ${e instanceof Error ? e.message : "could not be read"}`); }
     onProgress(++i, pages.length);
   };
@@ -148,7 +167,9 @@ export async function buildWorkbook(workers: Worker[], month: string, site: stri
 }
 
 export async function downloadExcel(workers: Worker[], month: string, site: string, client = "") {
-  await downloadWorkbook(await buildWorkbook(workers, month, site, client), month);
+  const workbook = await buildWorkbook(workers, month, site, client);
+  await saveToRecords(workers, month, site, client, workbook);
+  await downloadWorkbook(workbook, month);
 }
 
 export async function downloadWorkbook(workbook: Awaited<ReturnType<typeof buildWorkbook>>, month: string) {
@@ -169,25 +190,24 @@ export async function checkClaimExcel(workers: Worker[], month: string, site: st
 }
 
 /** Saves claims to HR records, safely replacing earlier claims and syncing confirmed entries to Attendance. */
-export async function saveToRecords(workers: Worker[], month: string, site: string) {
+export async function saveToRecords(workers: Worker[], month: string, site: string, client = "", workbook?: Awaited<ReturnType<typeof buildWorkbook>>) {
+  claimMonth(month);
   const list = drafts(workers, month, site);
   if (!list.length) throw new Error("No worked hours to claim");
-  
-  // 1. Save new generated claims first (await save so we don't delete on failure)
-  await saveGeneratedClaims(list.map(({ id, ...c }) => ({ ...c, sourceCardId: id })));
-
-  // 2. Safely clean up old replaced claims after successful save
-  const codeOf = (snap: { employeeCode?: string; workerName?: string }[]) =>
-    (snap.find((r) => r.employeeCode)?.employeeCode || snap.find((r) => r.workerName)?.workerName || "").toUpperCase();
-  const codes = new Set(list.map((d) => codeOf(d.snapshot)).filter(Boolean));
-  const savedSourceIds = new Set(list.map((d) => d.id));
-  for (const old of getClaimSheets()) {
-    const oldCode = codeOf(old.snapshot);
-    // A blank code must never match: it would delete unrelated claims.
-    if (oldCode && old.periodStart.startsWith(month) && codes.has(oldCode) && !savedSourceIds.has(old.id)) {
-      deleteClaimSheet(old.id);
+  const scans = new Map<string, string>();
+  for (const worker of workers) {
+    if (worker.sourceRef) {
+      const ref = await ensureMonthlyScan(worker.sourceRef, worker.fileName, month);
+      worker.sourceRef = ref;
+      scans.set(worker.id, storedObjectKey(ref));
     }
   }
+  const file = await saveMonthlyWorkbook(await claimWorkbookBlob(workbook ?? await buildWorkbook(workers, month, site, client)), month, "claim-sheets", `CLAIM SHEET - ${month} - ${site || "PROJECT"}.xlsx`);
+
+  // 1. Save new generated claims first (await save so we don't delete on failure)
+  await saveGeneratedClaims(list.map(({ id, ...c }) => ({ ...c, sourceCardId: id, snapshot: c.snapshot.map(row => ({ ...row, claimFileKey: file.key, ...(scans.has(id) ? { scanFileKey: scans.get(id) } : {}) })) })));
+
+  // Other projects and batches for this worker must remain available to the month roll-up.
 
   // 3. Sync confirmed daily hours into Attendance table
   const cards = workers.map((w) => toTimeCard(w, month, site));

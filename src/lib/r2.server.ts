@@ -1,5 +1,7 @@
 import { getSupabaseConfig } from "@/lib/supabase-config";
 import { AwsClient } from "aws4fetch";
+import { isMonthlyClaimFolder } from "@/core/monthly-claim-storage";
+import { canAccess } from "@/core/access";
 
 
 export function r2Env() {
@@ -148,7 +150,10 @@ export async function canAccessKey(userId: string, key: string) {
   );
   if (rows.length === 0) return false;
   if (rows[0].uploaded_by === userId) return true;
-  return (await userRoles(userId)).some((r) => STAFF_ROLES.includes(r));
+  const roles = await userRoles(userId);
+  const folder = key.slice(0, key.lastIndexOf("/"));
+  if (isMonthlyClaimFolder(folder)) return canAccess("/claim-workflow", roles);
+  return roles.some((r) => STAFF_ROLES.includes(r));
 }
 
 export class ObjectMetadataError extends Error {
