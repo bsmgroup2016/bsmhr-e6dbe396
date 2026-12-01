@@ -107,7 +107,7 @@ export function AiAssistantWidget() {
   return (
     <>
       {open && (
-        <div className="fixed bottom-56 right-4 z-50 flex h-[min(600px,70vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl md:bottom-40 md:right-6">
+        <div className="fixed bottom-44 right-4 z-50 flex h-[min(600px,70vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl md:bottom-28 md:right-6">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-primary px-4 py-3 text-primary-foreground">
             <div className="min-w-0">
               <div className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 shrink-0" /><span className="truncate">HR Assistant</span></div>
@@ -168,10 +168,10 @@ export function AiAssistantWidget() {
         size="icon"
         variant="secondary"
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-40 right-4 z-50 h-12 w-12 rounded-full border shadow-lg md:bottom-24 md:right-7"
+        className="fixed bottom-24 right-4 z-50 h-16 w-16 rounded-full border shadow-lg md:bottom-6 md:right-6"
         aria-label="HR Assistant"
       >
-        {open ? <X className="h-5 w-5" /> : <Bot className="h-5 w-5" />}
+        {open ? <X className="size-7" /> : <Bot className="size-8" />}
       </Button>
     </>
   );

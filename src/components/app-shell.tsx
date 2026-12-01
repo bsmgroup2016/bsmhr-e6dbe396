@@ -4,7 +4,6 @@ import { AppHeader } from "@/components/app-header";
 import { MobileNav } from "@/components/nav/mobile-nav";
 import { OfflineBanner } from "@/components/offline-banner";
 import { InstallAppBanner } from "@/components/install-app-banner";
-import { LiveChatWidget } from "@/components/live-chat-widget";
 import { AiAssistantWidget } from "@/components/ai-assistant-widget";
 import { AssistantAlerts } from "@/components/assistant-alerts";
 import { SectionContext } from "@/components/section-context";
@@ -25,7 +24,6 @@ export function AppShell({ children }: AppShellProps) {
         <main id="main-content" tabIndex={-1} className="workspace-content min-w-0 flex-1 p-4 pb-24 outline-none sm:p-8 md:pb-10"><SectionContext />{children}</main>
         <MobileNav />
         <AiAssistantWidget />
-        <LiveChatWidget />
         <AssistantAlerts />
       </SidebarInset>
     </SidebarProvider>
