@@ -63,6 +63,7 @@ import { Route as AuthenticatedTrainingRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTransportRouteImport } from './routes/_authenticated/transport'
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedWorkforceRouteImport } from './routes/_authenticated/workforce'
+import { Route as ApiAgentMemoryRouteImport } from './routes/api/agent-memory'
 import { Route as ApiArchiveDownloadRouteImport } from './routes/api/archive-download'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiChatHistoryRouteImport } from './routes/api/chat-history'
@@ -399,6 +400,11 @@ const AuthenticatedWorkforceRoute = AuthenticatedWorkforceRouteImport.update({
   path: '/workforce',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiAgentMemoryRoute = ApiAgentMemoryRouteImport.update({
+  id: '/api/agent-memory',
+  path: '/api/agent-memory',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiArchiveDownloadRoute = ApiArchiveDownloadRouteImport.update({
   id: '/api/archive-download',
   path: '/api/archive-download',
@@ -728,6 +734,7 @@ export interface FileRoutesByFullPath {
   '/transport': typeof AuthenticatedTransportRoute
   '/users': typeof AuthenticatedUsersRoute
   '/workforce': typeof AuthenticatedWorkforceRoute
+  '/api/agent-memory': typeof ApiAgentMemoryRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-history': typeof ApiChatHistoryRoute
@@ -835,6 +842,7 @@ export interface FileRoutesByTo {
   '/transport': typeof AuthenticatedTransportRoute
   '/users': typeof AuthenticatedUsersRoute
   '/workforce': typeof AuthenticatedWorkforceRoute
+  '/api/agent-memory': typeof ApiAgentMemoryRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-history': typeof ApiChatHistoryRoute
@@ -945,6 +953,7 @@ export interface FileRoutesById {
   '/_authenticated/transport': typeof AuthenticatedTransportRoute
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/workforce': typeof AuthenticatedWorkforceRoute
+  '/api/agent-memory': typeof ApiAgentMemoryRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
   '/api/chat-history': typeof ApiChatHistoryRoute
@@ -1056,6 +1065,7 @@ export interface FileRouteTypes {
     | '/transport'
     | '/users'
     | '/workforce'
+    | '/api/agent-memory'
     | '/api/archive-download'
     | '/api/chat'
     | '/api/chat-history'
@@ -1163,6 +1173,7 @@ export interface FileRouteTypes {
     | '/transport'
     | '/users'
     | '/workforce'
+    | '/api/agent-memory'
     | '/api/archive-download'
     | '/api/chat'
     | '/api/chat-history'
@@ -1272,6 +1283,7 @@ export interface FileRouteTypes {
     | '/_authenticated/transport'
     | '/_authenticated/users'
     | '/_authenticated/workforce'
+    | '/api/agent-memory'
     | '/api/archive-download'
     | '/api/chat'
     | '/api/chat-history'
@@ -1335,6 +1347,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SwDotjsRoute: typeof SwDotjsRoute
+  ApiAgentMemoryRoute: typeof ApiAgentMemoryRoute
   ApiArchiveDownloadRoute: typeof ApiArchiveDownloadRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiChatHistoryRoute: typeof ApiChatHistoryRoute
@@ -1760,6 +1773,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/workforce'
       preLoaderRoute: typeof AuthenticatedWorkforceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/agent-memory': {
+      id: '/api/agent-memory'
+      path: '/api/agent-memory'
+      fullPath: '/api/agent-memory'
+      preLoaderRoute: typeof ApiAgentMemoryRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/archive-download': {
       id: '/api/archive-download'
@@ -2325,6 +2345,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SwDotjsRoute: SwDotjsRoute,
+  ApiAgentMemoryRoute: ApiAgentMemoryRoute,
   ApiArchiveDownloadRoute: ApiArchiveDownloadRoute,
   ApiChatRoute: ApiChatRoute,
   ApiChatHistoryRoute: ApiChatHistoryRoute,

@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { ChatMessageActions } from "@/components/chat-message-actions";
+import { AgentMemoryDialog } from "@/components/agent-memory-dialog";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -65,6 +66,7 @@ function HrAgentPage() {
             <span className="hidden items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-success" />Live company data</span>
           </div>
           <div className="flex items-center gap-2">
+          <AgentMemoryDialog />
           <Button size="sm" variant="outline" onClick={clear} className="gap-1 md:hidden"><Plus className="h-4 w-4" />New chat</Button>
           </div>
         </header>

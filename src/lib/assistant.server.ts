@@ -131,6 +131,22 @@ const tools = [
       },
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "save_memory",
+      description: "Save a lasting fact to your long-term memory about this user or company (preferences, how they like reports, names, roles, recurring rules, corrections they gave you). Use it whenever the user says 'remember', corrects you, or shares a durable preference/fact. Do not save temporary questions or data that tools can look up.",
+      parameters: { type: "object", properties: { fact: { type: "string", description: "One short self-contained sentence" } }, required: ["fact"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "forget_memory",
+      description: "Remove memories containing the given text, when the user asks you to forget something or a memory is wrong.",
+      parameters: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    },
+  },
 ];
 
 async function workerFiles(args: Record<string, unknown>, auth: string, anon: string, userId?: string) {
@@ -186,6 +202,11 @@ function buildQuery(table: string, filters: Filter[] = []) {
 
 async function runTool(name: string, args: Record<string, unknown>, auth: string, anon: string, userId?: string): Promise<unknown> {
   try {
+    if (name === "save_memory" || name === "forget_memory") {
+      if (!userId) return { error: "memory unavailable" };
+      const m = await import("./agent-memory.server");
+      return name === "save_memory" ? await m.rememberFact(userId, String(args.fact ?? "")) : await m.forgetFact(userId, String(args.text ?? ""));
+    }
     if (name === "get_worker_files") return await workerFiles(args, auth, anon, userId);
     if (name === "workforce_alerts") {
       const { computeInsights } = await import("./insights.server");
@@ -235,7 +256,8 @@ const SYSTEM =
   "If nothing is found, say so clearly and suggest the next step. End with one short 'Next step' line only when an action is needed. " +
   "SCOPE: You are both the company's system agent and a general AI assistant like ChatGPT. For anything about this company, its workers, records, settings or figures, ALWAYS use the tools and the trained knowledge and answer only from what they return. " +
   "For general questions (Singapore MOM rules, HR practice, Excel formulas, writing, translation, maths, general knowledge) answer from your own knowledge, and say briefly when information is general rather than from company records. " +
-  "When the user attaches files (PDF, Word, Excel, images), read their content carefully, summarise, compare with company records via tools when relevant, and extract tables accurately.";
+  "When the user attaches files (PDF, Word, Excel, images), read their content carefully, summarise, compare with company records via tools when relevant, and extract tables accurately. " +
+  "MEMORY: You have long-term memory across chats. Learn on your own: when the user shares a lasting preference, correction, role, naming convention or business rule, call save_memory quietly (mention briefly 'Noted.'). When asked to forget, call forget_memory.";
 
 export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export type ChatMsg = { role: "user" | "assistant"; content: string | ChatPart[] };
@@ -243,10 +265,11 @@ export type ChatMsg = { role: "user" | "assistant"; content: string | ChatPart[]
 export async function runAssistant(messages: ChatMsg[], auth: string, anon: string, userId?: string, options: { engine?: AssistantEngine; providerId?: string } = {}) {
   const { knowledgePrompt } = await import("./ai-training.server");
   const useBrain = options.engine === "hr-brain";
-  const [list, trained] = await Promise.all([useBrain ? Promise.resolve([]) : providers(), knowledgePrompt()]);
+  const { memoryPrompt } = await import("./agent-memory.server");
+  const [list, trained, remembered] = await Promise.all([useBrain ? Promise.resolve([]) : providers(), knowledgePrompt(), memoryPrompt(userId)]);
   if (!useBrain && list.length === 0) throw new Error("AI Assistant keys are not set yet");
   const today = new Date().toISOString().slice(0, 10);
-  const convo: Record<string, unknown>[] = [{ role: "system", content: `${SYSTEM} Today is ${today}.${trained}` }, ...messages];
+  const convo: Record<string, unknown>[] = [{ role: "system", content: `${SYSTEM} Today is ${today}.${trained}${remembered}` }, ...messages];
   const pinned = options.providerId ? list.filter((p) => p.id === options.providerId) : [];
   if (options.providerId && !pinned.length && !useBrain) throw new Error("The selected model is not available.");
   let ordered = pinned.length ? pinned : list;
