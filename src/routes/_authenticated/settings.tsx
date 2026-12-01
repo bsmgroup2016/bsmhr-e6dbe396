@@ -141,7 +141,7 @@ export default function SettingsPage() {
             <TabsTrigger value="health">Health</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
-            <TabsTrigger value="hr-agent">HR Agent</TabsTrigger>
+            <TabsTrigger value="hr-agent">Chatbot Training</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="mt-4 space-y-4">
@@ -342,8 +342,8 @@ export default function SettingsPage() {
 
           <TabsContent value="hr-agent" className="mt-4 space-y-4">
             <div>
-              <h2 className="text-lg font-semibold">HR Agent</h2>
-              <p className="text-sm text-muted-foreground">Teach the HR Agent about your company.</p>
+              <h2 className="text-lg font-semibold">Chatbot Training</h2>
+              <p className="text-sm text-muted-foreground">Teach the chatbot about your company.</p>
             </div>
             <TrainingPanel />
           </TabsContent>
