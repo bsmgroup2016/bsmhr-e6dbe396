@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AlertTriangle, Building2, Download, Loader2, Search, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Building2, CheckCircle2, Download, FileSpreadsheet, Layers, Loader2, Search, Sparkles, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
 import { ClaimSalaryAiReview } from "@/components/claim-salary-ai-review";
@@ -46,7 +46,6 @@ export const Route = createFileRoute("/_authenticated/claim-workflow")({
   component: ClaimWorkflowPage,
 });
 
-const STEPS = ["Company claim summary", "Combined claim sheet", "Salary sheet"];
 const lastMonth = () => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
 const hours = (n: number) => n.toLocaleString("en-SG", { maximumFractionDigits: 2 });
 
@@ -168,198 +167,195 @@ function ClaimWorkflowPage() {
 
   const noClaims = summaries.length === 0;
   const noMatches = hasFilters && (step === 2 ? salaryRows.length === 0 : eligible.length === 0);
+  const totalWorkers = eligible.reduce((n, s) => n + s.workers.length, 0);
+  const salaryReady = allSalaryRows.filter(r => r["Net pay (SGD)"] !== null).length;
+  const stepMeta = [
+    { icon: FileSpreadsheet, title: "Claim summary", hint: "From saved claim sheets", stat: noClaims ? "No claims yet" : `${eligible.length} companies · ${totalWorkers} workers` },
+    { icon: Layers, title: "Combined claim", hint: "All companies in one file", stat: noClaims ? "Waiting for claims" : `${hours(totalNormal)} G · ${hours(totalOt)} OT hrs` },
+    { icon: Wallet, title: "Salary sheet", hint: "From the claim summary", stat: allSalaryRows.length ? `${salaryReady} of ${allSalaryRows.length} ready` : "Waiting for summary" },
+  ];
 
   return (
     <AppShell>
-      <div className="space-y-4 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h1 className="text-2xl font-semibold">Salary sheet generator</h1>
-          <p className="text-sm text-muted-foreground">Claim period · {month}</p></div>
-          <MonthlyClaimFilesDialog key={month} month={month} />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={busy !== null} onClick={() => void generateMonth("summary")}>{busy === "monthly-summary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Generate monthly summary</Button>
-          <Button variant="outline" disabled={busy !== null} onClick={() => void generateMonth("salary")}>{busy === "monthly-salary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Generate monthly salary</Button>
-        </div>
-
-        <ol className="grid gap-2 sm:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <li key={s}>
-              <Button variant={step === i ? "default" : "outline"} onClick={() => setStep(i)} aria-current={step === i ? "step" : undefined} className="h-auto min-h-14 w-full justify-start whitespace-normal text-left">
-                {i + 1}. {s}
-              </Button>
-            </li>
-          ))}
-        </ol>
-
-        <div className="space-y-3 rounded-[10px] border bg-card p-3">
+      <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
+        <header className="grid gap-3 sm:flex sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold">Salary sheet generator</h1>
+            <p className="text-sm text-muted-foreground">Claim sheets → Claim summary → Salary sheet, one month at a time.</p>
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label htmlFor="claim-month">Claim month</Label>
-              <Input id="claim-month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="w-44" />
+              <Label htmlFor="claim-month" className="text-xs text-muted-foreground">Claim month</Label>
+              <Input id="claim-month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="h-10 w-44 font-medium" />
             </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <Label htmlFor="claim-search">Search</Label>
-              <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="claim-search"
-                  type="search"
-                  placeholder="Worker, P-File, project, site or client…"
-                  value={filter.search}
-                  onChange={(e) => setFilter(f => ({ ...f, search: e.target.value }))}
-                  className="pl-9"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="claim-company">Company</Label>
-              <Select value={filter.company} onValueChange={(v) => setFilter(f => ({ ...f, company: v }))}>
-                <SelectTrigger id="claim-company" aria-label="Filter by company" className="w-48">
-                  <Building2 className="mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
-                  <SelectValue placeholder="Company" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>All companies</SelectItem>
-                  {companyOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {step === 2 && (
-              <div className="space-y-1">
-                <Label htmlFor="claim-status">Status</Label>
-                <Select value={filter.status} onValueChange={(v) => setFilter(f => ({ ...f, status: v }))}>
-                  <SelectTrigger id="claim-status" aria-label="Filter by payroll status" className="w-48">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL}>All status</SelectItem>
-                    {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            {hasFilters && (
-              <Button variant="outline" size="sm" onClick={clearFilters} className="h-10">
-                <X className="mr-1 h-4 w-4" /> Clear filters
-              </Button>
-            )}
+            <MonthlyClaimFilesDialog key={month} month={month} />
           </div>
-          <p className="text-xs text-muted-foreground">
-            {hasFilters
-              ? `${eligible.length} of ${summaries.length} companies with claims match${step === 2 ? ` · ${salaryRows.length} of ${allSalaryRows.length} salary rows` : ""}. Downloads contain only what you see.`
-              : "Filter by company, worker, project or payroll status. Downloads contain only what you see."}
-          </p>
+        </header>
+
+        <section className="rounded-xl border border-primary/25 bg-primary/5 p-4">
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div className="min-w-0">
+              <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-primary" /> Quick generate for {month}</h2>
+              <p className="text-sm text-muted-foreground">One click builds the full month from every saved claim sheet and saves the file in this month's folder.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy !== null} onClick={() => void generateMonth("summary")}>{busy === "monthly-summary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}1. Generate claim summary</Button>
+              <Button variant="outline" disabled={busy !== null} onClick={() => void generateMonth("salary")}>{busy === "monthly-salary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wallet className="h-4 w-4" />}2. Generate salary sheet</Button>
+            </div>
+          </div>
+        </section>
+
+        <ol className="grid gap-2 sm:grid-cols-3" aria-label="Steps">
+          {stepMeta.map((m, i) => {
+            const Icon = m.icon;
+            const active = step === i;
+            return (
+              <li key={m.title}>
+                <button type="button" onClick={() => setStep(i)} aria-current={active ? "step" : undefined}
+                  className={`grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border p-3 text-left transition-colors ${active ? "border-primary bg-primary/10 ring-1 ring-primary" : "bg-card hover:bg-muted/50"}`}>
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${active ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>{i < step ? <CheckCircle2 className="h-4 w-4" /> : i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 font-medium"><Icon className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="truncate">{m.title}</span></span>
+                    <span className="block truncate text-xs text-muted-foreground">{m.hint}</span>
+                    <span className="block truncate text-xs font-medium">{m.stat}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input id="claim-search" type="search" aria-label="Search" placeholder="Search worker, P-File, project, site or client…" value={filter.search} onChange={(e) => setFilter(f => ({ ...f, search: e.target.value }))} className="border-0 pl-9 shadow-none" />
+          </div>
+          <Select value={filter.company} onValueChange={(v) => setFilter(f => ({ ...f, company: v }))}>
+            <SelectTrigger id="claim-company" aria-label="Filter by company" className="w-48">
+              <Building2 className="mr-1 h-4 w-4 shrink-0 text-muted-foreground" />
+              <SelectValue placeholder="Company" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>All companies</SelectItem>
+              {companyOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          {step === 2 && (
+            <Select value={filter.status} onValueChange={(v) => setFilter(f => ({ ...f, status: v }))}>
+              <SelectTrigger id="claim-status" aria-label="Filter by payroll status" className="w-44"><SelectValue placeholder="Status" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL}>All status</SelectItem>
+                {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {hasFilters && <Button variant="ghost" size="sm" onClick={clearFilters}><X className="mr-1 h-4 w-4" /> Clear</Button>}
         </div>
+        {hasFilters && <p className="-mt-3 text-xs text-muted-foreground">{eligible.length} of {summaries.length} companies match{step === 2 ? ` · ${salaryRows.length} of ${allSalaryRows.length} salary rows` : ""}. Downloads contain only what you see.</p>}
 
-        {error && <div className="rounded-[10px] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
+        {error && <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
 
-        {!error && noClaims && step !== 0 && (
-          <EmptyState title="No saved claims for this month" description="Generate and save claim sheets first (Timecard to ClaimSheet), then come back here." />
+        {!error && noClaims && (
+          <EmptyState title={`No saved claims for ${month}`} description="Scan time cards and save claim sheets in Timecard to ClaimSheet, or pick another month above." />
         )}
 
         {!error && !noClaims && noMatches && (
           <EmptyState title="Nothing matches these filters" description="Try another name, P-File, project or client, or clear the filters." action={{ label: "Clear filters", onClick: clearFilters }} />
         )}
 
-        {step === 0 && !error && !noMatches && (
-          <section className="space-y-3 rounded-[10px] border border-primary/25 bg-primary/5 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">BSM Group{hasFilters ? " (filtered)" : ""}</h2>
-                <p className="text-sm text-muted-foreground">{companyCards.filter(s => s.companyId !== NO_COMPANY).length} companies · {eligible.reduce((n, s) => n + s.workers.length, 0)} workers · {hours(totalNormal)} G hrs · {hours(totalOt)} OT hrs</p>
-              </div>
-              <Button onClick={() => void downloadAll()} disabled={busy !== null || eligible.length === 0}>{busy === "combined" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download combined Excel</Button>
+        {step === 0 && !error && !noClaims && !noMatches && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <Stat label="Companies" value={String(companyCards.filter(s => s.companyId !== NO_COMPANY).length)} />
+              <Stat label="Workers" value={String(totalWorkers)} />
+              <Stat label="G hours" value={hours(totalNormal)} />
+              <Stat label="OT hours" value={hours(totalOt)} />
             </div>
-            <Table><TableHeader><TableRow><TableHead>Company</TableHead><TableHead className="text-right">Workers</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead></TableRow></TableHeader>
-              <TableBody>{companyCards.filter(s => s.companyId !== NO_COMPANY).map(s => <TableRow key={s.companyId}><TableCell className="font-medium">{s.companyName}</TableCell><TableCell className="text-right">{s.workers.length}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.normalHours, 0))}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.otHours, 0))}</TableCell></TableRow>)}</TableBody>
-            </Table>
-          </section>
+            {companyCards.map((s) => {
+              const normal = s.projects.reduce((n, p) => n + p.normalHours, 0);
+              const ot = s.projects.reduce((n, p) => n + p.otHours, 0);
+              const unassigned = s.projects.filter((p) => p.key.startsWith("UNASSIGNED|"));
+              return (
+                <section key={s.companyId} className="space-y-3 rounded-xl border bg-card p-4">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-base font-semibold">{s.companyName}</h2>
+                      <p className="text-sm text-muted-foreground">{s.projects.length} project / site · {s.workers.length} workers · {hours(normal)} G · {hours(ot)} OT hrs</p>
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => void download(s)} disabled={busy !== null || s.companyId === NO_COMPANY || s.sheets.length === 0}>
+                      {busy === s.companyId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Excel
+                    </Button>
+                  </div>
+                  {s.companyId === NO_COMPANY && <Warning text="These claims have no company. Set the company on the worker (or the claim) so they go into the right company's file." />}
+                  {unassigned.length > 0 && <Warning text={`${unassigned.length} group(s) have no project linked. Link the site to a project in Projects & Sites so it is tracked by project.`} />}
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader><TableRow><TableHead>Project / site</TableHead><TableHead>Client</TableHead><TableHead className="text-right">Workers</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {s.projects.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{hasFilters ? "No rows match the filters" : `No saved claims for ${month}`}</TableCell></TableRow>}
+                        {s.projects.map((p) => (
+                          <TableRow key={p.key}><TableCell>{p.label}</TableCell><TableCell>{p.clientName || "—"}</TableCell><TableCell className="text-right">{p.workers}</TableCell><TableCell className="text-right">{hours(p.normalHours)}</TableCell><TableCell className="text-right">{hours(p.otHours)}</TableCell></TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         )}
 
-        {step === 0 && !error && !noMatches && companyCards.map((s) => {
-          const normal = s.projects.reduce((n, p) => n + p.normalHours, 0);
-          const ot = s.projects.reduce((n, p) => n + p.otHours, 0);
-          const unassigned = s.projects.filter((p) => p.key.startsWith("UNASSIGNED|"));
-          return (
-            <section key={s.companyId} className="space-y-3 rounded-[10px] border bg-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold">{s.companyName}</h2>
-                  <p className="text-sm text-muted-foreground">
-                    {s.projects.length} project / site · {s.workers.length} workers · {hours(normal)} G hrs · {hours(ot)} OT hrs
-                  </p>
-                </div>
-                <Button onClick={() => void download(s)} disabled={busy !== null || s.companyId === NO_COMPANY || s.sheets.length === 0}>
-                  {busy === s.companyId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download Excel
-                </Button>
-              </div>
-
-              {s.companyId === NO_COMPANY && (
-                <Warning text="These claims have no company. Set the company on the worker (or the claim) so they go into the right company's file." />
-              )}
-              {unassigned.length > 0 && (
-                <Warning text={`${unassigned.length} group(s) have no project linked. Link the site to a project in Projects & Sites so it is tracked by project.`} />
-              )}
-
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Project / site</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead className="text-right">Workers</TableHead>
-                    <TableHead className="text-right">G hrs</TableHead>
-                    <TableHead className="text-right">OT hrs</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {s.projects.length === 0 && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">{hasFilters ? "No rows match the filters" : `No saved claims for ${month}`}</TableCell></TableRow>}
-                  {s.projects.map((p) => (
-                    <TableRow key={p.key}>
-                      <TableCell>{p.label}</TableCell>
-                      <TableCell>{p.clientName || "—"}</TableCell>
-                      <TableCell className="text-right">{p.workers}</TableCell>
-                      <TableCell className="text-right">{hours(p.normalHours)}</TableCell>
-                      <TableCell className="text-right">{hours(p.otHours)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </section>
-          );
-        })}
-
-        {step === 1 && !noMatches && eligible.length > 0 && (
-          <section className="space-y-4 border-t pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-lg font-semibold">All companies combined claim sheet{hasFilters ? " (filtered)" : ""}</h2><p className="text-sm text-muted-foreground">{eligible.length} companies · {hours(totalNormal)} G hrs · {hours(totalOt)} OT hrs</p></div>
+        {step === 1 && !error && !noMatches && eligible.length > 0 && (
+          <section className="space-y-4 rounded-xl border bg-card p-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+              <div className="min-w-0"><h2 className="text-base font-semibold">All companies combined{hasFilters ? " (filtered)" : ""}</h2><p className="text-sm text-muted-foreground">{eligible.length} companies · {hours(totalNormal)} G · {hours(totalOt)} OT hrs</p></div>
               <Button onClick={() => void downloadAll()} disabled={busy !== null}>{busy === "combined" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download combined Excel</Button>
             </div>
-            {summaries.some(s => s.companyId === NO_COMPANY) && <Warning text="Claims without a company are excluded. Assign their company in the first step." />}
-            <Table><TableHeader><TableRow><TableHead>Company</TableHead><TableHead className="text-right">Workers</TableHead><TableHead className="text-right">Projects / sites</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead></TableRow></TableHeader>
-              <TableBody>{eligible.map(s => <TableRow key={s.companyId}><TableCell className="font-medium">{s.companyName}</TableCell><TableCell className="text-right">{s.workers.length}</TableCell><TableCell className="text-right">{s.projects.length}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.normalHours, 0))}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.otHours, 0))}</TableCell></TableRow>)}</TableBody>
-            </Table>
+            {summaries.some(s => s.companyId === NO_COMPANY) && <Warning text="Claims without a company are excluded. Assign their company in step 1." />}
+            <div className="overflow-x-auto">
+              <Table><TableHeader><TableRow><TableHead>Company</TableHead><TableHead className="text-right">Workers</TableHead><TableHead className="text-right">Projects / sites</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead></TableRow></TableHeader>
+                <TableBody>{eligible.map(s => <TableRow key={s.companyId}><TableCell className="font-medium">{s.companyName}</TableCell><TableCell className="text-right">{s.workers.length}</TableCell><TableCell className="text-right">{s.projects.length}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.normalHours, 0))}</TableCell><TableCell className="text-right">{hours(s.projects.reduce((n, p) => n + p.otHours, 0))}</TableCell></TableRow>)}</TableBody>
+              </Table>
+            </div>
           </section>
         )}
 
-        {step === 2 && !noMatches && salaryRows.length > 0 && (
-          <section className="space-y-4 border-t pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Salary sheet{hasFilters ? " (filtered)" : ""}</h2><p className="text-sm text-muted-foreground">{salaryRows.length} workers · {month} · Saved payroll</p></div>
-              <Button onClick={() => void downloadSalary()} disabled={busy !== null || incompleteSalary.length > 0}>{busy === "salary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download salary Excel</Button>
-              <Button variant="outline" onClick={() => void downloadAiAnalysis()} disabled={busy !== null}>{busy === "ai-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} AI analysis Excel</Button>
+        {step === 2 && !error && !noMatches && salaryRows.length > 0 && (
+          <section className="space-y-4 rounded-xl border bg-card p-4">
+            <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+              <div className="min-w-0"><h2 className="text-base font-semibold">Salary sheet{hasFilters ? " (filtered)" : ""}</h2><p className="text-sm text-muted-foreground">{salaryRows.length} workers · hours from the claim summary · pay from saved payroll</p></div>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void downloadSalary()} disabled={busy !== null || incompleteSalary.length > 0}>{busy === "salary" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download salary Excel</Button>
+                <Button variant="outline" onClick={() => void downloadAiAnalysis()} disabled={busy !== null}>{busy === "ai-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} AI analysis</Button>
+              </div>
             </div>
             {incompleteSalary.length > 0 && <Warning text={`${incompleteSalary.length} worker(s) need a linked worker record and one payroll entry for ${month} before salary download.`} />}
-            <Table><TableHeader><TableRow><TableHead>Company</TableHead><TableHead>P-File</TableHead><TableHead>Worker</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead><TableHead className="text-right">Net pay (SGD)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-              <TableBody>{salaryRows.map((row, i) => <TableRow key={`${row.Company}-${row["P-File number"]}-${i}`}><TableCell>{row.Company}</TableCell><TableCell>{row["P-File number"] || "—"}</TableCell><TableCell>{row.Name}</TableCell><TableCell className="text-right">{hours(row["G hours"])}</TableCell><TableCell className="text-right">{hours(row["OT hours"])}</TableCell><TableCell className="text-right">{row["Net pay (SGD)"] === null ? "—" : row["Net pay (SGD)"].toLocaleString("en-SG", { minimumFractionDigits: 2 })}</TableCell><TableCell>{row.Status}</TableCell></TableRow>)}</TableBody>
-            </Table>
+            <div className="overflow-x-auto">
+              <Table><TableHeader><TableRow><TableHead>Company</TableHead><TableHead>P-File</TableHead><TableHead>Worker</TableHead><TableHead className="text-right">G hrs</TableHead><TableHead className="text-right">OT hrs</TableHead><TableHead className="text-right">Net pay (SGD)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>{salaryRows.map((row, i) => <TableRow key={`${row.Company}-${row["P-File number"]}-${i}`} className={row["Net pay (SGD)"] === null ? "bg-warning/5" : undefined}><TableCell>{row.Company}</TableCell><TableCell>{row["P-File number"] || "—"}</TableCell><TableCell className="font-medium">{row.Name}</TableCell><TableCell className="text-right">{hours(row["G hours"])}</TableCell><TableCell className="text-right">{hours(row["OT hours"])}</TableCell><TableCell className="text-right">{row["Net pay (SGD)"] === null ? "—" : row["Net pay (SGD)"].toLocaleString("en-SG", { minimumFractionDigits: 2 })}</TableCell><TableCell>{row.Status}</TableCell></TableRow>)}</TableBody>
+              </Table>
+            </div>
           </section>
         )}
 
-        {summaries.length > 0 && <div className="flex justify-between border-t pt-4"><Button variant="outline" disabled={step === 0} onClick={() => setStep(n => n - 1)}>Back</Button>{step < 2 && <Button onClick={() => setStep(n => n + 1)}>Next: {STEPS[step + 1]}</Button>}</div>}
+        {summaries.length > 0 && (
+          <div className="flex items-center justify-between border-t pt-4">
+            <Button variant="ghost" disabled={step === 0} onClick={() => setStep(n => n - 1)}>Back</Button>
+            {step < 2 && <Button onClick={() => setStep(n => n + 1)}>Next: {stepMeta[step + 1].title} <ArrowRight className="h-4 w-4" /></Button>}
+          </div>
+        )}
         {!error && <ClaimSalaryAiReview snapshot={claimSalaryReviewSnapshot(month, visibleSummaries, salaryRows, step === 2 ? "salary" : "claim")} />}
       </div>
     </AppShell>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border bg-card p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xl font-semibold tabular-nums">{value}</p>
+    </div>
   );
 }
 
