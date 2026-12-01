@@ -166,9 +166,8 @@ export function AiAssistantWidget() {
       )}
       <Button
         size="icon"
-        variant="secondary"
         onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-24 right-4 z-50 h-16 w-16 rounded-full border shadow-lg md:bottom-6 md:right-6"
+        className="fixed bottom-24 right-4 z-50 h-16 w-16 rounded-full border-2 border-background bg-primary text-primary-foreground shadow-xl ring-2 ring-primary/30 hover:bg-primary/90 md:bottom-6 md:right-6"
         aria-label="HR Assistant"
       >
         {open ? <X className="size-7" /> : <Bot className="size-8" />}
