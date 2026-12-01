@@ -98,7 +98,7 @@ function serviceKey() {
   return key;
 }
 
-async function restGet(path: string) {
+export async function restGet(path: string) {
   const key = serviceKey();
   const res = await fetch(`${getSupabaseConfig().url}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },

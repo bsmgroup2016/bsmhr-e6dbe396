@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowDown, Bot, Brain, CalendarClock, FileSpreadsheet, Lightbulb, PanelLeft, PenLine, Plus, RotateCcw, Search, ShieldAlert, Trash2, Users } from "lucide-react";
+import { ArrowDown, Bot, Brain, CalendarClock, FileSpreadsheet, Lightbulb, PanelLeft, PenLine, Plus, RotateCcw, Search, ShieldAlert, Trash2, Users, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { ChatMessageActions } from "@/components/chat-message-actions";
 import { AgentMemoryDialog } from "@/components/agent-memory-dialog";
+import { AllChatsDialog } from "@/components/all-chats-dialog";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -97,6 +98,11 @@ function HrAgentPage() {
               <AgentMemoryDialog>
                 <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><Brain className="h-4 w-4" />Memory</button>
               </AgentMemoryDialog>
+              {roles.includes("admin") && (
+                <AllChatsDialog>
+                  <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><UsersRound className="h-4 w-4" />All users' chats</button>
+                </AllChatsDialog>
+              )}
             </nav>
             <div className="px-3 pb-1 pt-4">
               <p className="pb-2 text-xs font-medium text-muted-foreground">Recents</p>

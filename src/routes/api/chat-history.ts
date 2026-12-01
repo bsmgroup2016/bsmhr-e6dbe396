@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { userRoles } from "@/lib/r2.server";
+import { userRoles, restGet } from "@/lib/r2.server";
 import { canUseHrAgent } from "@/core/access";
 import { z } from "zod";
 import { r2Client, verifyUser } from "@/lib/r2.server";
@@ -48,6 +48,20 @@ export const Route = createFileRoute("/api/chat-history")({
         const uid = await verifyUser(request);
         if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
+        if (new URL(request.url).searchParams.get("scope") === "all") {
+          // Super-admin only: read-only view of every staff member's HR Agent chats.
+          if (!(await userRoles(uid)).includes("admin")) return Response.json({ error: "Only admins can view other users' chats." }, { status: 403 });
+          try {
+            const rows = await restGet("user_roles?select=user_id&role=in.(admin,hr,accounts,manager)");
+            const ids = [...new Set(rows.map((r) => String(r.user_id)))].filter((id) => /^[a-f0-9-]{36}$/.test(id));
+            const profiles = ids.length ? await restGet(`profiles?select=id,full_name,email&id=in.(${ids.join(",")})`) : [];
+            const users = await Promise.all(ids.map(async (id) => {
+              const p = profiles.find((x) => x.id === id);
+              return { userId: id, name: p?.full_name || p?.email || "Unknown user", email: p?.email ?? null, threads: await load(id).catch(() => []) };
+            }));
+            return Response.json({ users: users.filter((u) => u.threads.length) }, { headers: { "Cache-Control": "no-store" } });
+          } catch (e) { return fail(e); }
+        }
         try { return Response.json({ threads: await load(uid) }, { headers: { "Cache-Control": "no-store" } }); }
         catch (e) { return fail(e); }
       },
