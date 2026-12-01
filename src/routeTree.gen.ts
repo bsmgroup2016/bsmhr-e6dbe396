@@ -63,6 +63,7 @@ import { Route as AuthenticatedTransportRouteImport } from './routes/_authentica
 import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/users'
 import { Route as AuthenticatedWorkforceRouteImport } from './routes/_authenticated/workforce'
 import { Route as ApiArchiveDownloadRouteImport } from './routes/api/archive-download'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients_.$id'
 import { Route as AuthenticatedCompaniesIdRouteImport } from './routes/_authenticated/companies_.$id'
 import { Route as AuthenticatedWorkforceSlugRouteImport } from './routes/_authenticated/workforce_.$slug'
@@ -396,6 +397,11 @@ const ApiArchiveDownloadRoute = ApiArchiveDownloadRouteImport.update({
   path: '/api/archive-download',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
   id: '/clients_/$id',
   path: '/clients/$id',
@@ -710,6 +716,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AuthenticatedUsersRoute
   '/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
+  '/api/chat': typeof ApiChatRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/companies/$id': typeof AuthenticatedCompaniesIdRoute
   '/workforce/$slug': typeof AuthenticatedWorkforceSlugRoute
@@ -814,6 +821,7 @@ export interface FileRoutesByTo {
   '/users': typeof AuthenticatedUsersRoute
   '/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
+  '/api/chat': typeof ApiChatRoute
   '/': typeof AuthenticatedIndexRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/companies/$id': typeof AuthenticatedCompaniesIdRoute
@@ -921,6 +929,7 @@ export interface FileRoutesById {
   '/_authenticated/users': typeof AuthenticatedUsersRoute
   '/_authenticated/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
+  '/api/chat': typeof ApiChatRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/clients_/$id': typeof AuthenticatedClientsIdRoute
   '/_authenticated/companies_/$id': typeof AuthenticatedCompaniesIdRoute
@@ -1029,6 +1038,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/workforce'
     | '/api/archive-download'
+    | '/api/chat'
     | '/clients/$id'
     | '/companies/$id'
     | '/workforce/$slug'
@@ -1133,6 +1143,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/workforce'
     | '/api/archive-download'
+    | '/api/chat'
     | '/'
     | '/clients/$id'
     | '/companies/$id'
@@ -1239,6 +1250,7 @@ export interface FileRouteTypes {
     | '/_authenticated/users'
     | '/_authenticated/workforce'
     | '/api/archive-download'
+    | '/api/chat'
     | '/_authenticated/'
     | '/_authenticated/clients_/$id'
     | '/_authenticated/companies_/$id'
@@ -1300,6 +1312,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SwDotjsRoute: typeof SwDotjsRoute
   ApiArchiveDownloadRoute: typeof ApiArchiveDownloadRoute
+  ApiChatRoute: typeof ApiChatRoute
   ApiPublicAiAlertsRoute: typeof ApiPublicAiAlertsRoute
   ApiPublicAiStatusRoute: typeof ApiPublicAiStatusRoute
   ApiPublicAiTrainingRoute: typeof ApiPublicAiTrainingRoute
@@ -1721,6 +1734,13 @@ declare module '@tanstack/react-router' {
       path: '/api/archive-download'
       fullPath: '/api/archive-download'
       preLoaderRoute: typeof ApiArchiveDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/clients_/$id': {
@@ -2265,6 +2285,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SwDotjsRoute: SwDotjsRoute,
   ApiArchiveDownloadRoute: ApiArchiveDownloadRoute,
+  ApiChatRoute: ApiChatRoute,
   ApiPublicAiAlertsRoute: ApiPublicAiAlertsRoute,
   ApiPublicAiStatusRoute: ApiPublicAiStatusRoute,
   ApiPublicAiTrainingRoute: ApiPublicAiTrainingRoute,
