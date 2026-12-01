@@ -56,5 +56,4 @@
 - Map free-tier guards count loads in main R2 (usage/map-quota/): Google per month, Geoapify per Singapore day; past the limit the key server fn returns "" so the browser falls back Google → Geoapify → OSM; counter errors fail open so maps never break.
 - /api/chat runs runAssistant (training + caller-session tools); "auto" keeps provider order, a model id pins one. Attachments are read in-browser; only file names persist.
 - HR Agent page and floating HR Assistant share one store (src/hooks/use-hr-chat.ts); per-user threads persist as one private JSON file in main R2 (chat-history/<uid>.json) via authenticated /api/chat-history, avoiding a schema change on the self-hosted DB.
-- HR Agent memory: per-user R2 JSON (agent-memory/<uid>.json), save/forget tools + /api/agent-memory, injected into runAssistant; avoids DB schema change.
-- HR Agent chats stay private per user (own R2 file); only admins get a read-only all-users view via GET /api/chat-history?scope=all, checked server-side.
+- HR Agent memory/chats: per-user R2 JSON (agent-memory/, chat-history/<uid>.json); private per user, admin-only read-only all-users chat view (?scope=all).
