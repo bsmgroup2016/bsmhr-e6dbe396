@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { authHeaders, type HrThread } from "@/hooks/use-hr-chat";
 
-type Owner = { userId: string; name: string; email: string | null; threads: HrThread[] };
+type Owner = { userId: string; name: string; email: string | null; threads: HrThread[]; memory: { id: string; text: string; createdAt: number }[] };
 
 /** Admin-only, read-only view of every staff member's HR Agent chats. */
 export function AllChatsDialog({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export function AllChatsDialog({ children }: { children: ReactNode }) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>All users' chats</DialogTitle>
+          <DialogTitle>All users' chats & memory</DialogTitle>
           <DialogDescription>Read-only. Only admins can see this; other users only ever see their own chats.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[65vh] min-h-40 overflow-y-auto">
@@ -42,13 +42,18 @@ export function AllChatsDialog({ children }: { children: ReactNode }) {
             : users.map((u) => (
               <button key={u.userId} onClick={() => setOwner(u)} className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-muted">
                 <span className="min-w-0"><span className="block truncate text-sm font-medium">{u.name}</span>{u.email && <span className="block truncate text-xs text-muted-foreground">{u.email}</span>}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{u.threads.length} chats</span>
+                <span className="shrink-0 text-xs text-muted-foreground">{u.threads.length} chats · {u.memory.length} memories</span>
               </button>
             )))}
           {owner && !thread && (
             <div>
               <button onClick={() => setOwner(null)} className="mb-2 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" />All users</button>
               <p className="mb-2 text-sm font-medium">{owner.name}</p>
+              <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">Memory</p>
+              {owner.memory.length === 0 ? <p className="px-3 pb-3 text-xs text-muted-foreground">Nothing remembered.</p> : (
+                <ul className="mb-3 space-y-1 px-3">{owner.memory.map((m) => <li key={m.id} className="rounded-md bg-muted px-2 py-1 text-sm">{m.text}</li>)}</ul>
+              )}
+              <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">Chats</p>
               {owner.threads.map((t) => (
                 <button key={t.id} onClick={() => setThread(t)} className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-muted">
                   <span className="min-w-0 truncate">{t.title}</span>

@@ -100,7 +100,7 @@ function HrAgentPage() {
               </AgentMemoryDialog>
               {roles.includes("admin") && (
                 <AllChatsDialog>
-                  <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><UsersRound className="h-4 w-4" />All users' chats</button>
+                  <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><UsersRound className="h-4 w-4" />All users' chats & memory</button>
                 </AllChatsDialog>
               )}
             </nav>

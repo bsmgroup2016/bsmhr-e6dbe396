@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { userRoles, restGet } from "@/lib/r2.server";
+import { loadMemory } from "@/lib/agent-memory.server";
 import { canUseHrAgent } from "@/core/access";
 import { z } from "zod";
 import { r2Client, verifyUser } from "@/lib/r2.server";
@@ -57,9 +58,9 @@ export const Route = createFileRoute("/api/chat-history")({
             const profiles = ids.length ? await restGet(`profiles?select=id,full_name,email&id=in.(${ids.join(",")})`) : [];
             const users = await Promise.all(ids.map(async (id) => {
               const p = profiles.find((x) => x.id === id);
-              return { userId: id, name: p?.full_name || p?.email || "Unknown user", email: p?.email ?? null, threads: await load(id).catch(() => []) };
+              return { userId: id, name: p?.full_name || p?.email || "Unknown user", email: p?.email ?? null, threads: await load(id).catch(() => []), memory: await loadMemory(id).catch(() => []) };
             }));
-            return Response.json({ users: users.filter((u) => u.threads.length) }, { headers: { "Cache-Control": "no-store" } });
+            return Response.json({ users: users.filter((u) => u.threads.length || u.memory.length) }, { headers: { "Cache-Control": "no-store" } });
           } catch (e) { return fail(e); }
         }
         try { return Response.json({ threads: await load(uid) }, { headers: { "Cache-Control": "no-store" } }); }
