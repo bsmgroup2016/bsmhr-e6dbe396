@@ -46,14 +46,14 @@ export const Route = createFileRoute("/api/chat-history")({
     handlers: {
       GET: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         try { return Response.json({ threads: await load(uid) }, { headers: { "Cache-Control": "no-store" } }); }
         catch (e) { return fail(e); }
       },
       PUT: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         const p = Thread.safeParse(await request.json().catch(() => null));
         if (!p.success) return Response.json({ error: "Invalid conversation." }, { status: 400 });
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/chat-history")({
       },
       DELETE: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         const id = new URL(request.url).searchParams.get("id") ?? "";
         try {

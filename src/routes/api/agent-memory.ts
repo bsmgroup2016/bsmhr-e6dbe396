@@ -14,14 +14,14 @@ export const Route = createFileRoute("/api/agent-memory")({
     handlers: {
       GET: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         try { return Response.json({ items: await loadMemory(uid) }, { headers: { "Cache-Control": "no-store" } }); }
         catch (e) { return fail(e); }
       },
       POST: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
         if (typeof body?.text !== "string" || !body.text.trim()) return Response.json({ error: "Enter something to remember." }, { status: 400 });
@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/agent-memory")({
       },
       DELETE: async ({ request }) => {
         const uid = await verifyUser(request);
-        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin accounts." }, { status: 403 });
+        if (uid && !canUseHrAgent(await userRoles(uid))) return Response.json({ error: "HR Agent is only available to admin, HR, accounts and manager accounts." }, { status: 403 });
         if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
         const id = new URL(request.url).searchParams.get("id");
         try {
