@@ -50,9 +50,13 @@ import { ChangeLoginEmail } from "@/components/settings/change-login-email";
 import { ChangePassword } from "@/components/settings/change-password";
 import { ArchiveSettings } from "@/components/settings/archive-settings";
 import { useAuth } from "@/lib/auth";
+import { TrainingPanel } from "@/components/assistant/training-panel";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/settings")({
+  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+    tab: typeof search["tab"] === "string" ? search["tab"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Settings — BSM Workforce & Operations" },
@@ -67,6 +71,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 });
 
 export default function SettingsPage() {
+  const { tab } = Route.useSearch();
   const { isAdmin } = useAuth();
   const branches = getBranches();
   const [currentBranch, setBranch] = useState(getCurrentBranch());
@@ -124,7 +129,7 @@ export default function SettingsPage() {
           <p className="text-sm text-muted-foreground">Configure system preferences and manage data.</p>
         </div>
 
-        <Tabs defaultValue="general" className="w-full">
+        <Tabs defaultValue={tab ?? "general"} className="w-full">
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1 [&>button]:flex-none [&>button]:px-3">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="api">API Integration</TabsTrigger>
@@ -136,6 +141,7 @@ export default function SettingsPage() {
             <TabsTrigger value="health">Health</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
+            <TabsTrigger value="hr-agent">HR Agent</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general" className="mt-4 space-y-4">
@@ -332,6 +338,14 @@ export default function SettingsPage() {
 
           <TabsContent value="health" className="mt-4 space-y-4">
             <SystemHealth />
+          </TabsContent>
+
+          <TabsContent value="hr-agent" className="mt-4 space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold">HR Agent</h2>
+              <p className="text-sm text-muted-foreground">Teach the HR Agent about your company.</p>
+            </div>
+            <TrainingPanel />
           </TabsContent>
         </Tabs>
       </div>
