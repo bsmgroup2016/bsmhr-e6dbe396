@@ -6,6 +6,7 @@ import { Bot, MessageSquare, Plus, Trash2, RotateCcw, Sparkles, User } from "luc
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
+import { ChatMessageActions } from "@/components/chat-message-actions";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
@@ -24,7 +25,7 @@ const STARTERS = [
 ];
 
 function HrAgentPage() {
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded, model, models, setModel } = useHrChat(user?.id);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -62,6 +63,7 @@ function HrAgentPage() {
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-primary" />
             <h1 className="font-semibold">HR Agent</h1>
+            <span className="hidden items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-success" />Live company data</span>
           </div>
           <div className="flex items-center gap-2">
           <Select value={model} onValueChange={setModel} disabled={busy}>
@@ -100,7 +102,18 @@ function HrAgentPage() {
                     {m.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
                   </div>
                   <div className={cn("min-w-0 max-w-[85%] text-sm", m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground" : "ai-md pt-1")}>
-                    {m.role === "user" ? <>{m.content}<FileChips files={m.files} /></> : <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>}
+                    {m.role === "user" ? <>{m.content}<FileChips files={m.files} /></> : (
+                      <>
+                        <div id={`hr-msg-${i}`}><ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown></div>
+                        <ChatMessageActions
+                          content={m.content}
+                          question={messages[i - 1]?.content}
+                          canTeach={roles.includes("admin")}
+                          onRegenerate={i === messages.length - 1 && !busy ? retry : undefined}
+                          getHtml={() => document.getElementById(`hr-msg-${i}`)?.innerHTML}
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -121,7 +134,7 @@ function HrAgentPage() {
         </div>
 
         <div className="border-t p-3">
-          <ChatComposer ref={inputRef} busy={busy} placeholder="Message HR Agent... (attach images, PDF, Excel)" onSend={send} className="mx-auto max-w-3xl" />
+          <ChatComposer ref={inputRef} busy={busy} placeholder="Ask about your company data or anything else… (attach PDF, Word, Excel, images)" onSend={send} className="mx-auto max-w-3xl" />
         </div>
        </div>
       </div>

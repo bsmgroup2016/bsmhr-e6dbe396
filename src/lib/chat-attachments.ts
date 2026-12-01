@@ -1,7 +1,7 @@
 // Browser-side reading of chat attachments: images become data URLs, documents become text.
 export type ChatAttachment = { name: string; kind: "image" | "file"; dataUrl?: string; text?: string };
 
-export const ATTACH_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,.pdf,.xlsx,.xls,.csv,.txt,.md,.json";
+export const ATTACH_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.json";
 const MAX_IMAGE = 5 * 1024 * 1024;
 const MAX_FILE = 10 * 1024 * 1024;
 const MAX_TEXT = 40000;
@@ -26,6 +26,11 @@ export async function readAttachment(f: File): Promise<ChatAttachment> {
     const XLSX = await import("xlsx");
     const wb = XLSX.read(await readAs(f, "buf"), { type: "array" });
     text = wb.SheetNames.map((n) => `Sheet: ${n}\n${XLSX.utils.sheet_to_csv(wb.Sheets[n]!)}`).join("\n\n");
+  } else if (lower.endsWith(".docx")) {
+    const mammoth = await import("mammoth");
+    text = (await mammoth.extractRawText({ arrayBuffer: (await readAs(f, "buf")) as ArrayBuffer })).value;
+  } else if (lower.endsWith(".doc")) {
+    throw new Error(`${f.name}: old .doc files are not supported. Save it as .docx or PDF.`);
   } else if (lower.endsWith(".pdf")) {
     const pdfjs = await import("pdfjs-dist");
     const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
