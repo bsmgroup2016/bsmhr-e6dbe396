@@ -61,6 +61,7 @@ export const ROUTE_ROLES: Record<string, readonly AppAuthRole[]> = {
   "/approvals": BACK_OFFICE,
   "/reports": [...BACK_OFFICE, "accounts"],
   "/assistant": ["admin"],
+  "/hr-agent": ["admin"],
   "/users": ["admin"],
   "/audit-logs": ["admin", "it"],
   "/settings": ["admin"],

@@ -128,6 +128,7 @@ const adminItems: NavItem[] = [
   { title: "General Settings", url: "/settings", icon: Settings },
   { title: "Users & Permissions", url: "/users", icon: ShieldCheck },
   { title: "Approvals", url: "/approvals", icon: ClipboardList },
+  { title: "HR Agent", url: "/hr-agent", icon: MessageCircle },
   { title: "Reports", url: "/reports", icon: ClipboardList },
   { title: "Audit Logs", url: "/audit-logs", icon: HardHat },
 ];

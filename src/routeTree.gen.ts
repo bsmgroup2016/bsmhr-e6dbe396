@@ -40,6 +40,7 @@ import { Route as AuthenticatedDriverDispatchRouteImport } from './routes/_authe
 import { Route as AuthenticatedDriverDutyRouteImport } from './routes/_authenticated/driver-duty'
 import { Route as AuthenticatedDriversRouteImport } from './routes/_authenticated/drivers'
 import { Route as AuthenticatedFinanceRouteImport } from './routes/_authenticated/finance'
+import { Route as AuthenticatedHrAgentRouteImport } from './routes/_authenticated/hr-agent'
 import { Route as AuthenticatedInventoryRouteImport } from './routes/_authenticated/inventory'
 import { Route as AuthenticatedLeaveRouteImport } from './routes/_authenticated/leave'
 import { Route as AuthenticatedMomRouteImport } from './routes/_authenticated/mom'
@@ -275,6 +276,11 @@ const AuthenticatedDriversRoute = AuthenticatedDriversRouteImport.update({
 const AuthenticatedFinanceRoute = AuthenticatedFinanceRouteImport.update({
   id: '/finance',
   path: '/finance',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedHrAgentRoute = AuthenticatedHrAgentRouteImport.update({
+  id: '/hr-agent',
+  path: '/hr-agent',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedInventoryRoute = AuthenticatedInventoryRouteImport.update({
@@ -693,6 +699,7 @@ export interface FileRoutesByFullPath {
   '/driver-duty': typeof AuthenticatedDriverDutyRoute
   '/drivers': typeof AuthenticatedDriversRoute
   '/finance': typeof AuthenticatedFinanceRoute
+  '/hr-agent': typeof AuthenticatedHrAgentRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/leave': typeof AuthenticatedLeaveRoute
   '/mom': typeof AuthenticatedMomRoute
@@ -798,6 +805,7 @@ export interface FileRoutesByTo {
   '/driver-duty': typeof AuthenticatedDriverDutyRoute
   '/drivers': typeof AuthenticatedDriversRoute
   '/finance': typeof AuthenticatedFinanceRoute
+  '/hr-agent': typeof AuthenticatedHrAgentRoute
   '/inventory': typeof AuthenticatedInventoryRoute
   '/leave': typeof AuthenticatedLeaveRoute
   '/mom': typeof AuthenticatedMomRoute
@@ -906,6 +914,7 @@ export interface FileRoutesById {
   '/_authenticated/driver-duty': typeof AuthenticatedDriverDutyRoute
   '/_authenticated/drivers': typeof AuthenticatedDriversRoute
   '/_authenticated/finance': typeof AuthenticatedFinanceRoute
+  '/_authenticated/hr-agent': typeof AuthenticatedHrAgentRoute
   '/_authenticated/inventory': typeof AuthenticatedInventoryRoute
   '/_authenticated/leave': typeof AuthenticatedLeaveRoute
   '/_authenticated/mom': typeof AuthenticatedMomRoute
@@ -1015,6 +1024,7 @@ export interface FileRouteTypes {
     | '/driver-duty'
     | '/drivers'
     | '/finance'
+    | '/hr-agent'
     | '/inventory'
     | '/leave'
     | '/mom'
@@ -1120,6 +1130,7 @@ export interface FileRouteTypes {
     | '/driver-duty'
     | '/drivers'
     | '/finance'
+    | '/hr-agent'
     | '/inventory'
     | '/leave'
     | '/mom'
@@ -1227,6 +1238,7 @@ export interface FileRouteTypes {
     | '/_authenticated/driver-duty'
     | '/_authenticated/drivers'
     | '/_authenticated/finance'
+    | '/_authenticated/hr-agent'
     | '/_authenticated/inventory'
     | '/_authenticated/leave'
     | '/_authenticated/mom'
@@ -1573,6 +1585,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/finance'
       preLoaderRoute: typeof AuthenticatedFinanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/hr-agent': {
+      id: '/_authenticated/hr-agent'
+      path: '/hr-agent'
+      fullPath: '/hr-agent'
+      preLoaderRoute: typeof AuthenticatedHrAgentRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/inventory': {
@@ -2121,6 +2140,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDriverDutyRoute: typeof AuthenticatedDriverDutyRoute
   AuthenticatedDriversRoute: typeof AuthenticatedDriversRoute
   AuthenticatedFinanceRoute: typeof AuthenticatedFinanceRoute
+  AuthenticatedHrAgentRoute: typeof AuthenticatedHrAgentRoute
   AuthenticatedInventoryRoute: typeof AuthenticatedInventoryRoute
   AuthenticatedLeaveRoute: typeof AuthenticatedLeaveRoute
   AuthenticatedMomRoute: typeof AuthenticatedMomRoute
@@ -2174,6 +2194,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDriverDutyRoute: AuthenticatedDriverDutyRoute,
   AuthenticatedDriversRoute: AuthenticatedDriversRoute,
   AuthenticatedFinanceRoute: AuthenticatedFinanceRoute,
+  AuthenticatedHrAgentRoute: AuthenticatedHrAgentRoute,
   AuthenticatedInventoryRoute: AuthenticatedInventoryRoute,
   AuthenticatedLeaveRoute: AuthenticatedLeaveRoute,
   AuthenticatedMomRoute: AuthenticatedMomRoute,
