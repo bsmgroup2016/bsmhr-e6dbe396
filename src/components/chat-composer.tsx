@@ -1,14 +1,14 @@
 import { forwardRef, useRef, useState } from "react";
-import { FileText, Image as ImageIcon, Loader2, Paperclip, SendHorizontal, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Loader2, Paperclip, SendHorizontal, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ATTACH_ACCEPT, readAttachment, type ChatAttachment } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 
-type Props = { busy: boolean; placeholder: string; onSend: (text: string, attach: ChatAttachment[]) => void; className?: string };
+type Props = { busy: boolean; placeholder: string; onSend: (text: string, attach: ChatAttachment[]) => void; className?: string; onStop?: () => void };
 
-export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function ChatComposer({ busy, placeholder, onSend, className }, ref) {
+export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function ChatComposer({ busy, placeholder, onSend, className, onStop }, ref) {
   const [input, setInput] = useState("");
   const [attach, setAttach] = useState<ChatAttachment[]>([]);
   const [reading, setReading] = useState(false);
@@ -34,7 +34,7 @@ export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function Chat
   };
 
   return (
-    <div className={cn("rounded-2xl border bg-background p-2", className)}>
+    <div className={cn("rounded-3xl border bg-background p-2 shadow-sm transition-shadow focus-within:shadow-md", className)}>
       {attach.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {attach.map((a, i) => (
@@ -61,9 +61,11 @@ export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function Chat
           rows={1}
           className="max-h-40 min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
         />
-        <Button type="button" size="icon" className="shrink-0" onClick={submit} disabled={busy || reading || (!input.trim() && !attach.length)} aria-label="Send">
+        {busy && onStop ? (
+          <Button type="button" size="icon" className="shrink-0 rounded-full" onClick={onStop} aria-label="Stop" title="Stop generating"><Square className="h-3.5 w-3.5 fill-current" /></Button>
+        ) : <Button type="button" size="icon" className="shrink-0 rounded-full" onClick={submit} disabled={busy || reading || (!input.trim() && !attach.length)} aria-label="Send">
           <SendHorizontal className="h-4 w-4" />
-        </Button>
+        </Button>}
       </div>
     </div>
   );

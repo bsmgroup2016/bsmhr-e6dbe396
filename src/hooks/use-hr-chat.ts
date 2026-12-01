@@ -124,6 +124,7 @@ const actions = {
     if (h.length) void run({ ...cur, messages: h, updatedAt: Date.now() });
   },
   setModel: (model: string) => set({ model }),
+  stop: () => { if (state.busy) { ctrl?.abort(); ctrl = null; set({ busy: false }); } },
   newChat: () => { if (state.busy) { ctrl?.abort(); ctrl = null; } set({ activeId: null, error: "", busy: false }); },
   select: (id: string) => { if (state.busy) return; set({ activeId: id, error: "" }); },
   remove: async (id: string) => {

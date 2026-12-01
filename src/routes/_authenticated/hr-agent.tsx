@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, MessageSquare, Plus, Trash2, RotateCcw, User } from "lucide-react";
+import { ArrowDown, Bot, CalendarClock, ClipboardCheck, FileSpreadsheet, MessageSquare, PanelLeft, Plus, RotateCcw, Search, ShieldAlert, SquarePen, Trash2, Users } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
@@ -18,80 +18,156 @@ export const Route = createFileRoute("/_authenticated/hr-agent")({
 });
 
 const STARTERS = [
-  "Which work permits expire this month?",
-  "Summarise today's attendance",
-  "Show available workers by company",
-  "Draft a leave approval note",
+  { icon: ShieldAlert, title: "Expiring permits", text: "Which work permits expire this month?" },
+  { icon: CalendarClock, title: "Today's attendance", text: "Summarise today's attendance" },
+  { icon: Users, title: "Available workers", text: "Show available workers by company" },
+  { icon: ClipboardCheck, title: "Draft a note", text: "Draft a leave approval note" },
+  { icon: FileSpreadsheet, title: "Analyse a file", text: "I will attach an Excel file — summarise it and highlight issues" },
+  { icon: MessageSquare, title: "Ask anything", text: "Explain Singapore MOM rules for foreign worker levy" },
 ];
+
+const DAY = 86400000;
+function groupLabel(ts: number) {
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const t = start.getTime();
+  if (ts >= t) return "Today";
+  if (ts >= t - DAY) return "Yesterday";
+  if (ts >= t - 7 * DAY) return "Previous 7 days";
+  if (ts >= t - 30 * DAY) return "Previous 30 days";
+  return "Older";
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
 
 function HrAgentPage() {
   const { user, roles } = useAuth();
-  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded } = useHrChat(user?.id);
+  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded, stop } = useHrChat(user?.id);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [query, setQuery] = useState("");
+  const [sidebar, setSidebar] = useState(true);
+  const [atBottom, setAtBottom] = useState(true);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
-  useEffect(() => { if (!busy) inputRef.current?.focus(); }, [busy]);
+  useEffect(() => { if (!busy) inputRef.current?.focus(); }, [busy, activeId]);
 
-  const submit = (text: string) => send(text);
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = threads
+      .filter((t) => !q || t.title.toLowerCase().includes(q) || t.messages.some((m) => m.content.toLowerCase().includes(q)))
+      .slice().sort((a, b) => b.updatedAt - a.updatedAt);
+    const out: { label: string; items: typeof list }[] = [];
+    for (const t of list) {
+      const label = groupLabel(t.updatedAt);
+      const g = out.find((x) => x.label === label);
+      if (g) g.items.push(t); else out.push({ label, items: [t] });
+    }
+    return out;
+  }, [threads, query]);
 
+  const name = (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ?? "";
+  const activeTitle = threads.find((t) => t.id === activeId)?.title;
+
+  const composer = (
+    <div className="mx-auto w-full max-w-3xl">
+      <ChatComposer ref={inputRef} busy={busy} onStop={stop} placeholder="Message HR Agent… (attach PDF, Word, Excel or images)" onSend={send} />
+      <p className="mt-2 text-center text-[11px] text-muted-foreground">HR Agent reads live company data and can make mistakes. Check important figures before acting.</p>
+    </div>
+  );
 
   return (
     <AppShell>
-      <div className="flex h-[calc(100svh-9rem)] min-h-0 overflow-hidden rounded-xl border bg-card">
-       <aside className="hidden w-64 shrink-0 flex-col border-r bg-muted/20 p-3 md:flex">
-        <Button onClick={clear} variant="outline" className="mb-3 justify-start gap-2"><Plus className="h-4 w-4" />New chat</Button>
-        <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">History</p>
-        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-          {!loaded && <p className="px-2 text-xs text-muted-foreground">Loading…</p>}
-          {loaded && threads.length === 0 && <p className="px-2 text-xs text-muted-foreground">No saved chats yet.</p>}
-          {threads.map((t) => (
-            <div key={t.id} className={cn("group flex items-center rounded-md hover:bg-muted", t.id === activeId && "bg-muted")}>
-              <button onClick={() => select(t.id)} className={cn("flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm", t.id === activeId && "font-medium")}>
-                <MessageSquare className="h-4 w-4 shrink-0 opacity-60" />
-                <span className="truncate">{t.title}</span>
-              </button>
-              <button onClick={() => void remove(t.id)} className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive" aria-label="Delete chat" title="Delete chat">
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+      <div className="flex h-[calc(100svh-9rem)] min-h-0 overflow-hidden rounded-xl border bg-background">
+        {sidebar && (
+          <aside className="hidden w-72 shrink-0 flex-col border-r bg-muted/30 md:flex">
+            <div className="flex items-center justify-between px-3 pt-3">
+              <div className="flex items-center gap-2 px-1">
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Bot className="h-4 w-4" /></div>
+                <span className="text-sm font-semibold">HR Agent</span>
+              </div>
+              <div className="flex gap-1">
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={clear} aria-label="New chat" title="New chat"><SquarePen className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setSidebar(false)} aria-label="Hide sidebar" title="Hide sidebar"><PanelLeft className="h-4 w-4" /></Button>
+              </div>
             </div>
-          ))}
-        </div>
-       </aside>
-       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-primary" />
-            <h1 className="font-semibold">HR Agent</h1>
-            <span className="hidden items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-success" />Live company data</span>
-          </div>
-          <div className="flex items-center gap-2">
-          <AgentMemoryDialog />
-          <Button size="sm" variant="outline" onClick={clear} className="gap-1 md:hidden"><Plus className="h-4 w-4" />New chat</Button>
-          </div>
-        </header>
+            <div className="px-3 py-3">
+              <Button onClick={clear} className="w-full justify-start gap-2 rounded-lg"><Plus className="h-4 w-4" />New chat</Button>
+              <div className="relative mt-2">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search chats" aria-label="Search chats" className="h-8 w-full rounded-lg border bg-background pl-8 pr-2 text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring" />
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+              {!loaded && <p className="px-2 text-xs text-muted-foreground">Loading…</p>}
+              {loaded && groups.length === 0 && <p className="px-2 text-xs text-muted-foreground">{query ? "No chats match your search." : "No saved chats yet."}</p>}
+              {groups.map((g) => (
+                <div key={g.label} className="mb-3">
+                  <p className="px-2 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+                  {g.items.map((t) => (
+                    <div key={t.id} className={cn("group flex items-center rounded-lg transition-colors hover:bg-muted", t.id === activeId && "bg-muted")}>
+                      <button onClick={() => select(t.id)} className={cn("min-w-0 flex-1 truncate px-2.5 py-2 text-left text-sm", t.id === activeId && "font-medium")}>{t.title}</button>
+                      <button onClick={() => void remove(t.id)} className="mr-1 shrink-0 rounded p-1 text-muted-foreground opacity-60 hover:text-destructive group-hover:opacity-100" aria-label="Delete chat" title="Delete chat">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              {!sidebar && <Button size="icon" variant="ghost" className="hidden h-8 w-8 md:inline-flex" onClick={() => setSidebar(true)} aria-label="Show sidebar" title="Show sidebar"><PanelLeft className="h-4 w-4" /></Button>}
+              <h1 className="truncate text-sm font-medium">{activeTitle ?? "HR Agent"}</h1>
+              <span className="hidden shrink-0 items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-success" />Live company data</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <AgentMemoryDialog />
+              <Button size="icon" variant="ghost" onClick={clear} className="h-8 w-8 md:hidden" aria-label="New chat"><SquarePen className="h-4 w-4" /></Button>
+            </div>
+          </header>
+
           {messages.length === 0 ? (
-            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 px-4 text-center">
-              <div className="rounded-full bg-primary/10 p-4"><Bot className="h-8 w-8 text-primary" /></div>
-              <h2 className="text-2xl font-semibold">How can I help with HR today?</h2>
-              <div className="grid w-full gap-2 sm:grid-cols-2">
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-4 pb-6">
+              <div className="text-center">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md"><Bot className="h-6 w-6" /></div>
+                <h2 className="text-3xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ""}</h2>
+                <p className="mt-2 text-muted-foreground">Ask about workers, permits, attendance, payroll — or anything else.</p>
+              </div>
+              {composer}
+              <div className="grid w-full max-w-3xl gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {STARTERS.map((s) => (
-                  <button key={s} onClick={() => submit(s)} className="rounded-lg border p-3 text-left text-sm hover:bg-muted">{s}</button>
+                  <button key={s.title} onClick={() => send(s.text)} className="group flex items-start gap-3 rounded-xl border bg-card p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/50">
+                    <s.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{s.title}</span>
+                      <span className="block text-xs text-muted-foreground">{s.text}</span>
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-              {messages.map((m, i) => (
-                <div key={i} className={cn("flex gap-3", m.role === "user" && "flex-row-reverse")}>
-                  <div className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted")}>
-                    {m.role === "user" ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
-                  </div>
-                  <div className={cn("min-w-0 max-w-[85%] text-sm", m.role === "user" ? "whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground" : "ai-md pt-1")}>
-                    {m.role === "user" ? <>{m.content}<FileChips files={m.files} /></> : (
-                      <>
+            <>
+              <div ref={scrollRef} onScroll={(e) => { const el = e.currentTarget; setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 80); }} className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto max-w-3xl space-y-8 px-4 py-6">
+                  {messages.map((m, i) => m.role === "user" ? (
+                    <div key={i} className="flex justify-end">
+                      <div className="max-w-[80%] whitespace-pre-wrap rounded-3xl bg-muted px-4 py-2.5 text-sm text-foreground">
+                        {m.content}<FileChips files={m.files} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={i} className="flex gap-3">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-background"><Bot className="h-4 w-4 text-primary" /></div>
+                      <div className="ai-md min-w-0 flex-1 pt-0.5 text-sm leading-relaxed">
                         <div id={`hr-msg-${i}`}><ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown></div>
                         <ChatMessageActions
                           content={m.content}
@@ -100,31 +176,33 @@ function HrAgentPage() {
                           onRegenerate={i === messages.length - 1 && !busy ? retry : undefined}
                           getHtml={() => document.getElementById(`hr-msg-${i}`)?.innerHTML}
                         />
-                      </>
-                    )}
-                  </div>
+                      </div>
+                    </div>
+                  ))}
+                  {busy && messages[messages.length - 1]?.role === "user" && (
+                    <div className="flex items-center gap-3" aria-label="Assistant is thinking">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-background"><Bot className="h-4 w-4 animate-pulse text-primary" /></div>
+                      <span className="text-sm text-muted-foreground">Thinking and checking company records…</span>
+                    </div>
+                  )}
+                  {error && (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                      <span className="min-w-0">{error}</span>
+                      <Button size="sm" variant="outline" className="shrink-0" onClick={retry}><RotateCcw className="mr-1 h-3 w-3" />Retry</Button>
+                    </div>
+                  )}
+                  <div ref={endRef} />
                 </div>
-              ))}
-              {busy && messages[messages.length - 1]?.role === "user" && (
-                <div className="flex gap-1 pl-11" aria-label="Assistant is typing">
-                  {[0, 150, 300].map((d) => <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground" style={{ animationDelay: `${d}ms` }} />)}
-                </div>
+              </div>
+              {!atBottom && (
+                <button onClick={() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })} className="absolute bottom-32 left-1/2 -translate-x-1/2 rounded-full border bg-background p-2 shadow-md hover:bg-muted" aria-label="Scroll to bottom">
+                  <ArrowDown className="h-4 w-4" />
+                </button>
               )}
-              {error && (
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  <span className="min-w-0">{error}</span>
-                  <Button size="sm" variant="outline" className="shrink-0" onClick={retry}><RotateCcw className="mr-1 h-3 w-3" />Retry</Button>
-                </div>
-              )}
-              <div ref={endRef} />
-            </div>
+              <div className="px-4 pb-3 pt-1">{composer}</div>
+            </>
           )}
         </div>
-
-        <div className="border-t p-3">
-          <ChatComposer ref={inputRef} busy={busy} placeholder="Ask about your company data or anything else… (attach PDF, Word, Excel, images)" onSend={send} className="mx-auto max-w-3xl" />
-        </div>
-       </div>
       </div>
     </AppShell>
   );
