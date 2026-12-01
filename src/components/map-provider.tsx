@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { getGoogleMapsKey } from "@/lib/maps-key.functions";
+import { getGeoapifyKey, getGoogleMapsKey } from "@/lib/maps-key.functions";
 import { Button } from "@/components/ui/button";
 
-export type MapProvider = "osm" | "google";
+export type MapProvider = "osm" | "google" | "geoapify";
 
 /** Discard retired or unknown browser preferences. */
 export function resolveMapProvider(value: string | null): MapProvider {
-  return value === "google" ? "google" : "osm";
+  return value === "google" || value === "geoapify" ? value : "osm";
 }
 
 /** Leaflet raster tile settings for the chosen non-Google provider. */
@@ -15,12 +15,21 @@ export function leafletTiles(_p: MapProvider): { url: string; options: Record<st
 }
 /** Keep the shared asynchronous tile loader used by both map views. */
 export async function loadLeafletTiles(p: MapProvider) {
+  if (p === "geoapify") {
+    const { key } = await getGeoapifyKey();
+    if (key) {
+      return {
+        url: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodeURIComponent(key)}`,
+        options: { maxZoom: 20, attribution: "Powered by Geoapify | © OpenStreetMap contributors" },
+      };
+    }
+  }
   return leafletTiles(p);
 }
 const STORAGE = "map-provider";
 const EVENT = "map-provider-change";
 
-/** Shared map provider choice (OpenStreetMap or Google), remembered in this browser. */
+/** Shared map provider choice (OpenStreetMap, Google or Geoapify), remembered in this browser. */
 export function useMapProvider(): [MapProvider, (p: MapProvider) => void] {
   const [provider, setProvider] = useState<MapProvider>("osm");
   useEffect(() => {
@@ -60,6 +69,7 @@ export function MapProviderSwitch({ value, onChange }: { value: MapProvider; onC
       <div className="inline-flex gap-0.5 rounded-md border bg-card p-0.5" role="group" aria-label="Map provider">
         {btn("osm", "OpenStreetMap")}
         {btn("google", "Google Maps")}
+        {btn("geoapify", "Geoapify")}
       </div>
     </div>
   );
