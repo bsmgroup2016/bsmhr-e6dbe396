@@ -20,3 +20,13 @@ describe("map tile settings per provider", () => {
     expect(String(t.options.attribution)).toContain("OpenStreetMap contributors");
   });
 });
+
+import { effectiveMapProvider as eff } from "./map-provider";
+describe("map fallback order", () => {
+  test("Google over quota falls back to Geoapify, then OpenStreetMap", () => {
+    expect(eff("google", new Set())).toBe("google");
+    expect(eff("google", new Set(["google"]))).toBe("geoapify");
+    expect(eff("google", new Set(["google", "geoapify"]))).toBe("osm");
+    expect(eff("geoapify", new Set(["geoapify"]))).toBe("osm");
+  });
+});

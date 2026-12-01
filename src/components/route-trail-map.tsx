@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { loadLeafletTiles, loadGoogleMaps, MapProviderSwitch, useMapProvider } from "@/components/map-provider";
+import { loadLeafletTiles, loadGoogleMaps, MapProviderSwitch, reportMapFailure, useMapProvider, watchTileErrors, type MapProvider } from "@/components/map-provider";
 
 export type TrailPoint = { lat: number; lng: number; label?: string; at?: string };
 export type TrailStop = { lat: number; lng: number; minutes: number };
@@ -21,7 +21,7 @@ export function RouteTrailMap({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [provider, setProvider] = useMapProvider();
+  const [provider, setProvider, fallbackFrom] = useMapProvider();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +80,8 @@ export function RouteTrailMap({
       map = instance;
       const tiles = await loadLeafletTiles(provider);
       if (cancelled) return;
-      L.tileLayer(tiles.url, tiles.options).addTo(instance);
+      const layer = L.tileLayer(tiles.url, tiles.options).addTo(instance);
+      watchTileErrors(layer, provider);
 
       const latlngs = path.map((p) => [p.lat, p.lng] as [number, number]);
       const line = L.polyline(latlngs, {
@@ -131,7 +132,7 @@ export function RouteTrailMap({
       });
 
       instance.fitBounds(line.getBounds().pad(0.25));
-    })().catch((e: unknown) => { if (!cancelled) setError(e instanceof Error ? e.message : "Map failed to load."); });
+    })().catch((e: unknown) => { if (cancelled) return; if (provider !== "osm") { reportMapFailure(provider); return; } setError(e instanceof Error ? e.message : "Map failed to load."); });
 
     return () => {
       cancelled = true;
@@ -149,8 +150,11 @@ export function RouteTrailMap({
   return (
     <div>
       <MapProviderSwitch value={provider} onChange={setProvider} />
+      {fallbackFrom && <p className="mb-1 text-xs text-muted-foreground">{PROVIDER_NAMES[fallbackFrom]} is unavailable right now, so {PROVIDER_NAMES[provider]} is shown.</p>}
       {error && <p className="mb-1 text-xs text-destructive">{error} Switch to OpenStreetMap to continue.</p>}
       <div key={provider} ref={ref} className={className ?? "h-80 w-full rounded-md border"} />
     </div>
   );
 }
+
+const PROVIDER_NAMES: Record<MapProvider, string> = { osm: "OpenStreetMap", google: "Google Maps", geoapify: "Geoapify" };
