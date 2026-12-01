@@ -17,8 +17,8 @@ const STAFF: AppAuthRole[] = ["admin", "manager", "hr", "supervisor"];
 const BACK_OFFICE: AppAuthRole[] = ["admin", "manager", "hr"];
 const FINANCE: AppAuthRole[] = ["admin", "manager", "accounts"];
 const PAYROLL: AppAuthRole[] = [...BACK_OFFICE, "accounts"];
-/** HR Agent / AI assistant: office staff only, never workers. */
-export const HR_AGENT_ROLES: readonly AppAuthRole[] = ["admin", "manager", "hr", "accounts"];
+/** HR Agent / AI assistant: admin only — never shown or reachable for any other account. */
+export const HR_AGENT_ROLES: readonly AppAuthRole[] = ["admin"];
 export const canUseHrAgent = (roles: readonly string[]) => roles.some((r) => (HR_AGENT_ROLES as readonly string[]).includes(r));
 
 export const OPEN_ROUTES = ["/", "/dashboard"];

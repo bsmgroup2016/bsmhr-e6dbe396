@@ -37,16 +37,14 @@ describe("Account role access", () => {
   });
 });
 describe("HR Agent access", () => {
-  test("allows admin, HR, accounts and manager", async () => {
+  test("allows admin only", async () => {
     const { canUseHrAgent, canAccess } = await import("./access");
-    for (const r of ["admin", "hr", "accounts", "manager"]) {
-      expect(canUseHrAgent([r])).toBe(true);
-      expect(canAccess("/hr-agent", [r])).toBe(true);
-    }
+    expect(canUseHrAgent(["admin"])).toBe(true);
+    expect(canAccess("/hr-agent", ["admin"])).toBe(true);
   });
-  test("blocks workers and other roles", async () => {
+  test("blocks every other account, including office staff", async () => {
     const { canUseHrAgent, canAccess } = await import("./access");
-    for (const r of ["employee", "driver", "supervisor", "client_user", "it"]) {
+    for (const r of ["hr", "accounts", "manager", "supervisor", "employee", "driver", "client_user", "it"]) {
       expect(canUseHrAgent([r])).toBe(false);
       expect(canAccess("/hr-agent", [r])).toBe(false);
     }
