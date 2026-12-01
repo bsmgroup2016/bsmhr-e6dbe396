@@ -125,11 +125,11 @@ const navGroups: { label: string; items: NavItem[] }[] = [
 ];
 
 const adminItems: NavItem[] = [
+  { title: "General Settings", url: "/settings", icon: Settings },
+  { title: "Users & Permissions", url: "/users", icon: ShieldCheck },
   { title: "Approvals", url: "/approvals", icon: ClipboardList },
   { title: "Reports", url: "/reports", icon: ClipboardList },
-  { title: "Users & Permissions", url: "/users", icon: ShieldCheck },
   { title: "Audit Logs", url: "/audit-logs", icon: HardHat },
-  { title: "General Settings", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
