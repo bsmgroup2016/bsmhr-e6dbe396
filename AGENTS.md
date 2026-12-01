@@ -53,3 +53,4 @@
 - PWA Workbox settings live in scripts/pwa-workbox-options.mjs; build:node regenerates sw.js in .output/public after Nitro moves client files, because vite-plugin-pwa runs too early to see them there.
 - Map views share a Google/OSM provider allowlist and normalize retired browser preferences to OSM, preventing stale choices from loading removed services.
 - Node builds serve /sw.js through src/routes/sw[.]js.ts (reads .output/public/sw.js from the working directory) and inline the Workbox runtime, because Nitro's static asset list is fixed before the worker is generated.
+- Map free-tier guards count loads in main R2 (usage/map-quota/): Google per month, Geoapify per Singapore day; past the limit the key server fn returns "" so the browser falls back Google → Geoapify → OSM; counter errors fail open so maps never break.
