@@ -1,0 +1,73 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+import { r2Client, verifyUser } from "@/lib/r2.server";
+
+// Per-user HR Agent chat history, stored as one private JSON file in main R2.
+const Msg = z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(20000) });
+const Thread = z.object({
+  id: z.string().regex(/^[a-z0-9-]{6,40}$/),
+  title: z.string().max(120),
+  updatedAt: z.number(),
+  messages: z.array(Msg).max(200),
+});
+type ThreadT = z.infer<typeof Thread>;
+const MAX_THREADS = 100;
+
+const keyFor = (uid: string) => `chat-history/${uid.replace(/[^a-zA-Z0-9-]/g, "")}.json`;
+
+async function load(uid: string): Promise<ThreadT[]> {
+  const { client, base } = r2Client(keyFor(uid));
+  const res = await client.fetch(`${base}/${keyFor(uid)}`);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`R2 read ${res.status}`);
+  const parsed = z.array(Thread).safeParse(await res.json().catch(() => []));
+  return parsed.success ? parsed.data : [];
+}
+
+async function save(uid: string, threads: ThreadT[]) {
+  const { client, base } = r2Client(keyFor(uid));
+  const res = await client.fetch(`${base}/${keyFor(uid)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(threads.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_THREADS)),
+  });
+  if (!res.ok) throw new Error(`R2 write ${res.status}`);
+}
+
+const fail = (e: unknown) => {
+  console.error("[api/chat-history]", e);
+  return Response.json({ error: "Chat history is unavailable right now." }, { status: 502 });
+};
+
+export const Route = createFileRoute("/api/chat-history")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const uid = await verifyUser(request);
+        if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
+        try { return Response.json({ threads: await load(uid) }, { headers: { "Cache-Control": "no-store" } }); }
+        catch (e) { return fail(e); }
+      },
+      PUT: async ({ request }) => {
+        const uid = await verifyUser(request);
+        if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
+        const p = Thread.safeParse(await request.json().catch(() => null));
+        if (!p.success) return Response.json({ error: "Invalid conversation." }, { status: 400 });
+        try {
+          const list = (await load(uid)).filter((t) => t.id !== p.data.id);
+          await save(uid, [p.data, ...list]);
+          return Response.json({ ok: true });
+        } catch (e) { return fail(e); }
+      },
+      DELETE: async ({ request }) => {
+        const uid = await verifyUser(request);
+        if (!uid) return Response.json({ error: "Please sign in." }, { status: 401 });
+        const id = new URL(request.url).searchParams.get("id") ?? "";
+        try {
+          await save(uid, (await load(uid)).filter((t) => t.id !== id));
+          return Response.json({ ok: true });
+        } catch (e) { return fail(e); }
+      },
+    },
+  },
+});

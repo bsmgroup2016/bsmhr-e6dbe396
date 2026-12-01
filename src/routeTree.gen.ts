@@ -65,6 +65,7 @@ import { Route as AuthenticatedUsersRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedWorkforceRouteImport } from './routes/_authenticated/workforce'
 import { Route as ApiArchiveDownloadRouteImport } from './routes/api/archive-download'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiChatHistoryRouteImport } from './routes/api/chat-history'
 import { Route as AuthenticatedClientsIdRouteImport } from './routes/_authenticated/clients_.$id'
 import { Route as AuthenticatedCompaniesIdRouteImport } from './routes/_authenticated/companies_.$id'
 import { Route as AuthenticatedWorkforceSlugRouteImport } from './routes/_authenticated/workforce_.$slug'
@@ -408,6 +409,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatHistoryRoute = ApiChatHistoryRouteImport.update({
+  id: '/api/chat-history',
+  path: '/api/chat-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedClientsIdRoute = AuthenticatedClientsIdRouteImport.update({
   id: '/clients_/$id',
   path: '/clients/$id',
@@ -724,6 +730,7 @@ export interface FileRoutesByFullPath {
   '/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/chat-history': typeof ApiChatHistoryRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/companies/$id': typeof AuthenticatedCompaniesIdRoute
   '/workforce/$slug': typeof AuthenticatedWorkforceSlugRoute
@@ -830,6 +837,7 @@ export interface FileRoutesByTo {
   '/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/chat-history': typeof ApiChatHistoryRoute
   '/': typeof AuthenticatedIndexRoute
   '/clients/$id': typeof AuthenticatedClientsIdRoute
   '/companies/$id': typeof AuthenticatedCompaniesIdRoute
@@ -939,6 +947,7 @@ export interface FileRoutesById {
   '/_authenticated/workforce': typeof AuthenticatedWorkforceRoute
   '/api/archive-download': typeof ApiArchiveDownloadRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/chat-history': typeof ApiChatHistoryRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/clients_/$id': typeof AuthenticatedClientsIdRoute
   '/_authenticated/companies_/$id': typeof AuthenticatedCompaniesIdRoute
@@ -1049,6 +1058,7 @@ export interface FileRouteTypes {
     | '/workforce'
     | '/api/archive-download'
     | '/api/chat'
+    | '/api/chat-history'
     | '/clients/$id'
     | '/companies/$id'
     | '/workforce/$slug'
@@ -1155,6 +1165,7 @@ export interface FileRouteTypes {
     | '/workforce'
     | '/api/archive-download'
     | '/api/chat'
+    | '/api/chat-history'
     | '/'
     | '/clients/$id'
     | '/companies/$id'
@@ -1263,6 +1274,7 @@ export interface FileRouteTypes {
     | '/_authenticated/workforce'
     | '/api/archive-download'
     | '/api/chat'
+    | '/api/chat-history'
     | '/_authenticated/'
     | '/_authenticated/clients_/$id'
     | '/_authenticated/companies_/$id'
@@ -1325,6 +1337,7 @@ export interface RootRouteChildren {
   SwDotjsRoute: typeof SwDotjsRoute
   ApiArchiveDownloadRoute: typeof ApiArchiveDownloadRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiChatHistoryRoute: typeof ApiChatHistoryRoute
   ApiPublicAiAlertsRoute: typeof ApiPublicAiAlertsRoute
   ApiPublicAiStatusRoute: typeof ApiPublicAiStatusRoute
   ApiPublicAiTrainingRoute: typeof ApiPublicAiTrainingRoute
@@ -1760,6 +1773,13 @@ declare module '@tanstack/react-router' {
       path: '/api/chat'
       fullPath: '/api/chat'
       preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/chat-history': {
+      id: '/api/chat-history'
+      path: '/api/chat-history'
+      fullPath: '/api/chat-history'
+      preLoaderRoute: typeof ApiChatHistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/clients_/$id': {
@@ -2307,6 +2327,7 @@ const rootRouteChildren: RootRouteChildren = {
   SwDotjsRoute: SwDotjsRoute,
   ApiArchiveDownloadRoute: ApiArchiveDownloadRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiChatHistoryRoute: ApiChatHistoryRoute,
   ApiPublicAiAlertsRoute: ApiPublicAiAlertsRoute,
   ApiPublicAiStatusRoute: ApiPublicAiStatusRoute,
   ApiPublicAiTrainingRoute: ApiPublicAiTrainingRoute,

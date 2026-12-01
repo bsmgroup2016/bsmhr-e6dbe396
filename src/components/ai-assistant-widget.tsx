@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Link } from "@tanstack/react-router";
-import { Bot, Maximize2, RotateCcw, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Bot, Maximize2, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useHrChat } from "@/hooks/use-hr-chat";
@@ -19,7 +19,7 @@ const STARTERS = [
 export function AiAssistantWidget() {
   const { user, roles } = useAuth();
   const [open, setOpen] = useState(false);
-  const { messages, busy, error, send: sendText, retry, clear } = useHrChat();
+  const { messages, busy, error, send: sendText, retry, clear } = useHrChat(user?.id);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -43,7 +43,7 @@ export function AiAssistantWidget() {
               <span className="mt-1 inline-block rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px]">Auto (Best Available)</span>
             </div>
             <div className="flex shrink-0 gap-1">
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/15" onClick={clear} aria-label="Clear conversation" title="Clear conversation"><Trash2 className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/15" onClick={clear} aria-label="New chat" title="New chat"><Plus className="h-4 w-4" /></Button>
               <Button size="icon" variant="ghost" className="h-8 w-8 text-primary-foreground hover:bg-primary-foreground/15" onClick={() => setOpen(false)} aria-label="Close assistant"><X className="h-4 w-4" /></Button>
             </div>
           </div>

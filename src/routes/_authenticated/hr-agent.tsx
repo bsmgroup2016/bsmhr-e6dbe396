@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, Plus, RotateCcw, SendHorizontal, User } from "lucide-react";
+import { Bot, MessageSquare, Plus, Trash2, RotateCcw, SendHorizontal, User } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useHrChat } from "@/hooks/use-hr-chat";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/hr-agent")({
@@ -22,7 +23,8 @@ const STARTERS = [
 ];
 
 function HrAgentPage() {
-  const { messages, busy, error, send, retry, clear } = useHrChat();
+  const { user } = useAuth();
+  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded } = useHrChat(user?.id);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -38,14 +40,34 @@ function HrAgentPage() {
 
   return (
     <AppShell>
-      <div className="flex h-[calc(100svh-9rem)] min-h-0 flex-col rounded-xl border bg-card">
+      <div className="flex h-[calc(100svh-9rem)] min-h-0 overflow-hidden rounded-xl border bg-card">
+       <aside className="hidden w-64 shrink-0 flex-col border-r bg-muted/20 p-3 md:flex">
+        <Button onClick={clear} variant="outline" className="mb-3 justify-start gap-2"><Plus className="h-4 w-4" />New chat</Button>
+        <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">History</p>
+        <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          {!loaded && <p className="px-2 text-xs text-muted-foreground">Loading…</p>}
+          {loaded && threads.length === 0 && <p className="px-2 text-xs text-muted-foreground">No saved chats yet.</p>}
+          {threads.map((t) => (
+            <div key={t.id} className={cn("group flex items-center rounded-md hover:bg-muted", t.id === activeId && "bg-muted")}>
+              <button onClick={() => select(t.id)} className={cn("flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm", t.id === activeId && "font-medium")}>
+                <MessageSquare className="h-4 w-4 shrink-0 opacity-60" />
+                <span className="truncate">{t.title}</span>
+              </button>
+              <button onClick={() => void remove(t.id)} className="mr-1 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive" aria-label="Delete chat" title="Delete chat">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+       </aside>
+       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2">
             <Bot className="h-5 w-5 text-primary" />
             <h1 className="font-semibold">HR Agent</h1>
             <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Same chat as the HR Assistant button</span>
           </div>
-          <Button size="sm" variant="outline" onClick={clear} className="gap-1"><Plus className="h-4 w-4" />New chat</Button>
+          <Button size="sm" variant="outline" onClick={clear} className="gap-1 md:hidden"><Plus className="h-4 w-4" />New chat</Button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -101,6 +123,7 @@ function HrAgentPage() {
             <Button type="submit" size="icon" disabled={busy || !input.trim()} aria-label="Send"><SendHorizontal className="h-4 w-4" /></Button>
           </div>
         </form>
+       </div>
       </div>
     </AppShell>
   );
