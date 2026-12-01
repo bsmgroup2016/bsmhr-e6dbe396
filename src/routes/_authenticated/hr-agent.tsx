@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowDown, Bot, Brain, CalendarClock, FileSpreadsheet, Lightbulb, PanelLeft, PenLine, Plus, RotateCcw, Search, ShieldAlert, Trash2, Users, UsersRound } from "lucide-react";
+import { ArrowDown, Bot, Brain, CalendarClock, FileSpreadsheet, Lightbulb, PanelLeft, PenLine, Plus, RotateCcw, Search, Settings, ShieldAlert, Trash2, Users, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { ChatMessageActions } from "@/components/chat-message-actions";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentMemoryDialog } from "@/components/agent-memory-dialog";
 import { AllChatsDialog } from "@/components/all-chats-dialog";
 import { useHrChat } from "@/hooks/use-hr-chat";
@@ -95,14 +96,6 @@ function HrAgentPage() {
             <nav className="space-y-0.5 px-2 pt-3">
               <button onClick={clear} className="flex w-full items-center gap-3 rounded-lg bg-muted px-3 py-2 text-sm font-medium hover:bg-muted/80"><Plus className="h-4 w-4" />New chat</button>
               <button onClick={() => searchRef.current?.focus()} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><Search className="h-4 w-4" />Search</button>
-              <AgentMemoryDialog>
-                <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><Brain className="h-4 w-4" />Memory</button>
-              </AgentMemoryDialog>
-              {roles.includes("admin") && (
-                <AllChatsDialog>
-                  <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><UsersRound className="h-4 w-4" />All users' chats & memory</button>
-                </AllChatsDialog>
-              )}
             </nav>
             <div className="px-3 pb-1 pt-4">
               <p className="pb-2 text-xs font-medium text-muted-foreground">Recents</p>
@@ -131,6 +124,22 @@ function HrAgentPage() {
                 <p className="truncate text-sm font-medium">{fullName || user?.email}</p>
                 <p className="truncate text-[11px] text-muted-foreground">{roles[0] ? roles[0].charAt(0).toUpperCase() + roles[0].slice(1) : "Member"}</p>
               </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button size="icon" variant="ghost" className="ml-auto h-8 w-8 shrink-0" aria-label="Agent settings" title="Agent settings"><Settings className="h-4 w-4" /></Button>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="end" className="w-64 p-1">
+                  <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">Settings</p>
+              <AgentMemoryDialog>
+                <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><Brain className="h-4 w-4" />Memory</button>
+              </AgentMemoryDialog>
+              {roles.includes("admin") && (
+                <AllChatsDialog>
+                  <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-muted"><UsersRound className="h-4 w-4" />All users' chats & memory</button>
+                </AllChatsDialog>
+              )}
+                </PopoverContent>
+              </Popover>
             </div>
           </aside>
         )}
