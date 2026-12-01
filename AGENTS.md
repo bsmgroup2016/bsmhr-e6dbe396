@@ -55,3 +55,4 @@
 - Node builds serve /sw.js through src/routes/sw[.]js.ts (reads .output/public/sw.js from the working directory) and inline the Workbox runtime, because Nitro's static asset list is fixed before the worker is generated.
 - Map free-tier guards count loads in main R2 (usage/map-quota/): Google per month, Geoapify per Singapore day; past the limit the key server fn returns "" so the browser falls back Google → Geoapify → OSM; counter errors fail open so maps never break.
 - HR Assistant widget streams via authenticated /api/chat (model "chat-brain", CHAT_BRAIN_API_URL/CHAT_BRAIN_API_KEY server-only), separate from Live Chat's runAssistant, so the floating assistant stays stateless and key-free in the browser.
+- The HR Agent page and the floating HR Assistant share one in-memory conversation (src/hooks/use-hr-chat.ts) over authenticated /api/chat, so both views stay in sync without a second AI path.

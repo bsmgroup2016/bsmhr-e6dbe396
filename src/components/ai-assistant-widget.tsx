@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, RotateCcw, Send, Sparkles, Trash2, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Bot, Maximize2, RotateCcw, Send, Sparkles, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { hasAssignedRole } from "@/core/access";
-
-type Msg = { role: "user" | "assistant"; content: string };
 
 const STARTERS = [
   "Leave policy help",
@@ -17,92 +16,22 @@ const STARTERS = [
   "Work permit renewal steps",
 ];
 
-async function* readSse(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader();
-  const dec = new TextDecoder();
-  let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i: number;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (!line.startsWith("data:")) continue;
-      const data = line.slice(5).trim();
-      if (data === "[DONE]") return;
-      try {
-        const j = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
-        const t = j.choices?.[0]?.delta?.content;
-        if (t) yield t;
-      } catch { /* partial or non-JSON line */ }
-    }
-  }
-}
-
 export function AiAssistantWidget() {
   const { user, roles } = useAuth();
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([]);
+  const { messages, busy, error, send: sendText, retry, clear } = useHrChat();
   const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [messages, busy]);
 
   if (!user || !hasAssignedRole(roles)) return null;
 
-  async function run(history: Msg[]) {
-    setError("");
-    setBusy(true);
-    setMessages(history);
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Please sign in again.");
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: history.slice(-40) }),
-        signal: ctrl.signal,
-      });
-      if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(j.error || "The assistant is unavailable right now.");
-      }
-      let text = "";
-      for await (const chunk of readSse(res.body)) {
-        text += chunk;
-        setMessages([...history, { role: "assistant", content: text }]);
-      }
-      if (!text) throw new Error("The assistant returned an empty reply.");
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") setError((e as Error).message || "Something went wrong.");
-    } finally {
-      setBusy(false);
-      abortRef.current = null;
-    }
-  }
-
   const send = (text = input) => {
-    const t = text.trim();
-    if (!t || busy) return;
+    if (!text.trim() || busy) return;
     setInput("");
-    void run([...messages, { role: "user", content: t }]);
+    sendText(text);
   };
-
-  const retry = () => {
-    const h = [...messages];
-    while (h.length && h[h.length - 1]!.role === "assistant") h.pop();
-    if (h.length) void run(h);
-  };
-
-  const clear = () => { abortRef.current?.abort(); setMessages([]); setError(""); };
 
   return (
     <>
@@ -110,7 +39,7 @@ export function AiAssistantWidget() {
         <div className="fixed bottom-44 right-4 z-50 flex h-[min(600px,70vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl md:bottom-28 md:right-6">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-primary px-4 py-3 text-primary-foreground">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 shrink-0" /><span className="truncate">HR Assistant</span></div>
+              <div className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 shrink-0" /><span className="truncate">HR Assistant</span><Link to="/hr-agent" onClick={() => setOpen(false)} className="ml-1 rounded p-1 hover:bg-primary-foreground/15" title="Open full HR Agent" aria-label="Open full HR Agent"><Maximize2 className="h-3.5 w-3.5" /></Link></div>
               <span className="mt-1 inline-block rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[11px]">Auto (Best Available)</span>
             </div>
             <div className="flex shrink-0 gap-1">
