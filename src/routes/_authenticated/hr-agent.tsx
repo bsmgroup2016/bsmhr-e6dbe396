@@ -2,12 +2,11 @@ import { useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, MessageSquare, Plus, Trash2, RotateCcw, Sparkles, User } from "lucide-react";
+import { Bot, MessageSquare, Plus, Trash2, RotateCcw, User } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { Button } from "@/components/ui/button";
 import { ChatComposer, FileChips } from "@/components/chat-composer";
 import { ChatMessageActions } from "@/components/chat-message-actions";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useHrChat } from "@/hooks/use-hr-chat";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,7 @@ const STARTERS = [
 
 function HrAgentPage() {
   const { user, roles } = useAuth();
-  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded, model, models, setModel } = useHrChat(user?.id);
+  const { messages, busy, error, send, retry, clear, threads, activeId, select, remove, loaded } = useHrChat(user?.id);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -66,19 +65,6 @@ function HrAgentPage() {
             <span className="hidden items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] text-success sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-success" />Live company data</span>
           </div>
           <div className="flex items-center gap-2">
-          <Select value={model} onValueChange={setModel} disabled={busy}>
-            <SelectTrigger className="h-8 w-[200px] text-xs" aria-label="Model"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="auto"><span className="flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5" />Auto (Best Available)</span></SelectItem>
-              {models.length > 0 && <SelectSeparator />}
-              {models.length > 0 && (
-                <SelectGroup>
-                  <SelectLabel className="text-xs">Models</SelectLabel>
-                  {models.map((m) => <SelectItem key={m.id} value={m.id}>{m.name}{m.model ? ` · ${m.model}` : ""}</SelectItem>)}
-                </SelectGroup>
-              )}
-            </SelectContent>
-          </Select>
           <Button size="sm" variant="outline" onClick={clear} className="gap-1 md:hidden"><Plus className="h-4 w-4" />New chat</Button>
           </div>
         </header>
