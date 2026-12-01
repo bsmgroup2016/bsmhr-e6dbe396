@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Brain, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { authHeaders } from "@/hooks/use-hr-chat";
 
 type Item = { id: string; text: string; createdAt: number };
 
-export function AgentMemoryDialog() {
+export function AgentMemoryDialog({ children }: { children?: ReactNode } = {}) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(false);
@@ -41,7 +41,7 @@ export function AgentMemoryDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-1.5"><Brain className="h-4 w-4" />Memory</Button>
+        {children ?? <Button size="sm" variant="outline" className="gap-1.5"><Brain className="h-4 w-4" />Memory</Button>}
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>

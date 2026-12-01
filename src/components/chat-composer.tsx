@@ -1,14 +1,14 @@
-import { forwardRef, useRef, useState } from "react";
-import { FileText, Image as ImageIcon, Loader2, Paperclip, SendHorizontal, Square, X } from "lucide-react";
+import { forwardRef, useRef, useState, type ReactNode } from "react";
+import { FileText, Image as ImageIcon, Loader2, Paperclip, Plus, ArrowUp, SendHorizontal, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ATTACH_ACCEPT, readAttachment, type ChatAttachment } from "@/lib/chat-attachments";
 import { cn } from "@/lib/utils";
 
-type Props = { busy: boolean; placeholder: string; onSend: (text: string, attach: ChatAttachment[]) => void; className?: string; onStop?: () => void };
+type Props = { busy: boolean; placeholder: string; onSend: (text: string, attach: ChatAttachment[]) => void; className?: string; onStop?: () => void; stacked?: boolean; toolbar?: ReactNode };
 
-export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function ChatComposer({ busy, placeholder, onSend, className, onStop }, ref) {
+export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function ChatComposer({ busy, placeholder, onSend, className, onStop, stacked, toolbar }, ref) {
   const [input, setInput] = useState("");
   const [attach, setAttach] = useState<ChatAttachment[]>([]);
   const [reading, setReading] = useState(false);
@@ -46,27 +46,45 @@ export const ChatComposer = forwardRef<HTMLTextAreaElement, Props>(function Chat
           ))}
         </div>
       )}
-      <div className="flex items-end gap-1">
-        <input ref={fileRef} type="file" multiple accept={ATTACH_ACCEPT} className="hidden" onChange={(e) => void pick(e.target.files)} />
-        <Button type="button" size="icon" variant="ghost" className="shrink-0" onClick={() => fileRef.current?.click()} disabled={reading} aria-label="Attach image or file" title="Attach image or file (images, PDF, Excel, CSV, text)">
-          {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
-        </Button>
-        <Textarea
-          ref={ref}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void pick(e.clipboardData.files); } }}
-          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
-          placeholder={placeholder}
-          rows={1}
-          className="max-h-40 min-h-10 resize-none border-0 shadow-none focus-visible:ring-0"
-        />
-        {busy && onStop ? (
-          <Button type="button" size="icon" className="shrink-0 rounded-full" onClick={onStop} aria-label="Stop" title="Stop generating"><Square className="h-3.5 w-3.5 fill-current" /></Button>
-        ) : <Button type="button" size="icon" className="shrink-0 rounded-full" onClick={submit} disabled={busy || reading || (!input.trim() && !attach.length)} aria-label="Send">
-          <SendHorizontal className="h-4 w-4" />
-        </Button>}
-      </div>
+      <input ref={fileRef} type="file" multiple accept={ATTACH_ACCEPT} className="hidden" onChange={(e) => void pick(e.target.files)} />
+      {(() => {
+        const attachBtn = (
+          <Button type="button" size="icon" variant={stacked ? "outline" : "ghost"} className={cn("shrink-0", stacked && "h-8 w-8 rounded-lg")} onClick={() => fileRef.current?.click()} disabled={reading} aria-label="Attach image or file" title="Attach image or file (images, PDF, Word, Excel, CSV, text)">
+            {reading ? <Loader2 className="h-4 w-4 animate-spin" /> : stacked ? <Plus className="h-4 w-4" /> : <Paperclip className="h-4 w-4" />}
+          </Button>
+        );
+        const area = (
+          <Textarea
+            ref={ref}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void pick(e.clipboardData.files); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
+            placeholder={placeholder}
+            rows={stacked ? 2 : 1}
+            className={cn("resize-none border-0 bg-transparent shadow-none focus-visible:ring-0", stacked ? "max-h-60 min-h-14 px-2 text-[15px]" : "max-h-40 min-h-10")}
+          />
+        );
+        const sendBtn = busy && onStop ? (
+          <Button type="button" size="icon" className={cn("shrink-0", stacked ? "h-8 w-8 rounded-lg" : "rounded-full")} onClick={onStop} aria-label="Stop" title="Stop generating"><Square className="h-3.5 w-3.5 fill-current" /></Button>
+        ) : (
+          <Button type="button" size="icon" className={cn("shrink-0", stacked ? "h-8 w-8 rounded-lg" : "rounded-full")} onClick={submit} disabled={busy || reading || (!input.trim() && !attach.length)} aria-label="Send">
+            {stacked ? <ArrowUp className="h-4 w-4" /> : <SendHorizontal className="h-4 w-4" />}
+          </Button>
+        );
+        return stacked ? (
+          <>
+            {area}
+            <div className="mt-1 flex items-center gap-2 px-1">
+              {attachBtn}
+              <div className="min-w-0 flex-1">{toolbar}</div>
+              {sendBtn}
+            </div>
+          </>
+        ) : (
+          <div className="flex items-end gap-1">{attachBtn}{area}{sendBtn}</div>
+        );
+      })()}
     </div>
   );
 });
