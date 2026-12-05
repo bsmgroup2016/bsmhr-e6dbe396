@@ -1,5 +1,11 @@
 # Full-section UI/UX and workflow audit
 
+## November time-card year correction
+
+- [x] Saved R2 jobs confirm PC-121 alone was read as November 2020 while the other four cards were November 2026; filename/batch-supported year-only reconciliation now precedes monthly source keys and stable ids, while genuine calendar-month differences remain blocked.
+- [x] Added one original-card year confirmation before generation and an explicit preprinted-20 plus handwritten-year instruction; 75 focused regressions pass in isolated suites, TypeScript is clean, and controlled 1280px/390px checks show five November 2026 cards, blocked generation before confirmation and successful continuation afterward with no errors or overflow.
+- [ ] Verify a fresh signed-in PDF upload and monthly R2 copy with the owner's account. Blocker: this self-hosted external Auth has no sandbox session; stored-job evidence and controlled UI do not verify a new production upload.
+
 ## Timecard upload opens idle
 
 - [x] Remove automatic saved-job recovery on page entry; keep saved scans available through an explicit Resume previous scan control and prevent duplicate concurrent read actions.

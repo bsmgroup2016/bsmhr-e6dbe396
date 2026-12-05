@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Worker, FieldFlag } from "./types";
-import { isSunday, problemCount, rowMatches, surname, weekday, workerTotals } from "./helpers";
+import { isSunday, monthLabel, problemCount, rowMatches, surname, weekday, workerTotals } from "./helpers";
 import { DevNote } from "./shared";
 
 const FIELDS: { key: FieldFlag["field"]; label: string; prop: keyof Worker }[] = [
@@ -14,10 +14,11 @@ const FIELDS: { key: FieldFlag["field"]; label: string; prop: keyof Worker }[] =
 ];
 
 
-export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, onNext }: {
+export function StepReview({ workers, year, month, onEdit, onConfirm, onMonthConfirm, onBack, onNext }: {
   workers: Worker[]; year: number; month: number;
   onEdit: (wid: string, day: number, key: "g" | "ot", v: number | null) => void;
   onConfirm: (wid: string, day: number, checked: boolean) => void;
+  onMonthConfirm: (wid: string, checked: boolean) => void;
   onBack: () => void; onNext: () => void;
 }) {
   return (
@@ -38,6 +39,15 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
           const t = workerTotals(w);
           return (
             <TabsContent key={w.id} value={w.id}>
+              {w.monthIssue && (
+                <div className="mb-4 space-y-2 rounded-[10px] border border-warning bg-warning/10 p-3 text-sm" role="alert">
+                  <p><span className="font-medium">Check claim month: </span>{w.monthIssue}</p>
+                  <label className="flex items-center gap-2 font-medium">
+                    <Checkbox checked={!!w.monthConfirmed} onCheckedChange={value => onMonthConfirm(w.id, value === true)} aria-label={`Confirm original year for ${w.name}`} />
+                    Confirmed {w.month ? monthLabel(w.month) : "the displayed month"} against the original card
+                  </label>
+                </div>
+              )}
               <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                 <figure className="rounded-[10px] border bg-card p-2">
                   {w.isPdf ? <iframe src={w.preview} title={`Scanned card for ${w.name}`} className="h-[600px] w-full rounded" /> : <a href={w.preview} target="_blank" rel="noreferrer" title="Open full size"><img src={w.preview} alt={`Scanned card for ${w.name}`} className="w-full rounded" /></a>}

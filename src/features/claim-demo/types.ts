@@ -24,5 +24,8 @@ export interface Worker {
   fileName: string;
   sourceRef?: string;
   month?: string;
+  /** Set only when supporting batch evidence corrects an OCR year; requires human confirmation. */
+  monthIssue?: string;
+  monthConfirmed?: boolean;
 }
 export interface ClaimDetails { client: string; site: string; month: string }

@@ -22,3 +22,10 @@ test("OCR evidence remains a problem even if arithmetic happens to match", () =>
   expect(() => assertReviewedHours([{ ...worker, days: [{ ...day, g: -1, reviewConfirmed: true }] }])).toThrow("valid normal and OT hours");
   expect(() => assertReviewedHours([{ ...worker, days: [{ ...day, g: 0, ot: 0, reviewConfirmed: true }] }])).toThrow("cannot have zero hours");
 });
+test("a corrected OCR year requires one original-card confirmation", () => {
+  const worker: Worker = { id: "fixture", name: "Fixture", code: "PC-121", category: "", address: "", flags: [], days: [day], site: "", preview: "", isPdf: false, fileName: "CARDS_NOV_2026-page-1.pdf", month: "2026-11", monthIssue: "OCR year corrected" };
+  expect(problemCount(worker)).toBe(1);
+  expect(() => assertReviewedHours([worker])).toThrow("Confirm each corrected claim year");
+  expect(problemCount({ ...worker, monthConfirmed: true })).toBe(0);
+  expect(() => assertReviewedHours([{ ...worker, monthConfirmed: true }])).not.toThrow();
+});

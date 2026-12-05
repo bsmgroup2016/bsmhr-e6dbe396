@@ -3,7 +3,7 @@ import { groupTimeCardRows, splitTimeCardFile } from "@/core/time-card-batch";
 import { countedCardHours } from "@/core/time-card-settlement";
 import { matchCardWorker, uniqueCardMatch } from "@/core/time-card-matching";
 import { uploadToR2, fetchR2Blob } from "@/lib/r2";
-import { storedObjectKey, claimMonth, singleCardMonth } from "@/core/monthly-claim-storage";
+import { storedObjectKey, claimMonth, singleCardMonth, reconcileClaimYears } from "@/core/monthly-claim-storage";
 import { ensureMonthlyScan, saveMonthlyWorkbook } from "@/lib/monthly-claim-files";
 import { checkClaimWorkbook } from "@/lib/claim-sheet-check";
 import { extractTimeCardData, pendingTimeCardJobs, type TimeCardExtractRow } from "@/lib/ocr";
@@ -93,9 +93,26 @@ function finishRead(workers: Worker[], failed: string[]): ReadResult {
   return { workers: workers.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })), failed, month, site };
 }
 
+type PendingWorker = { worker: Worker; ref: string; fileName: string };
+
+/** Reconcile supporting year evidence before choosing monthly folders and stable card ids. */
+async function completeRead(pending: PendingWorker[], failed: string[]): Promise<ReadResult> {
+  const workers = reconcileClaimYears(pending.map(item => item.worker));
+  const groups = new Map<string, PendingWorker[]>();
+  for (const item of pending) {
+    const key = `${item.ref}\n${item.fileName}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  for (const group of groups.values()) {
+    const first = group[0];
+    if (first) await attachMonthlySources(group.map(item => item.worker), first.ref, first.fileName);
+  }
+  return finishRead(workers, failed);
+}
+
 /** Reopening the same tab reads existing owner-scoped jobs, never reuploads or reruns AI. */
 export async function recoverCards(onProgress: (done: number, total: number) => void): Promise<ReadResult> {
-  const jobs = await pendingTimeCardJobs(), workers: Worker[] = [], failed: string[] = [];
+  const jobs = await pendingTimeCardJobs(), pending: PendingWorker[] = [], failed: string[] = [];
   if (jobs.length) onProgress(0, jobs.length);
   let done = 0;
   for (let offset = 0; offset < jobs.length; offset += READ_CONCURRENCY) {
@@ -107,12 +124,12 @@ export async function recoverCards(onProgress: (done: number, total: number) => 
         if (!ocr.ok) throw new Error(ocr.reason);
         const blob = await fetchR2Blob(job.ref);
         const preview = await previewUrl(new File([blob], job.fileName, { type: blob.type }));
-        workers.push(...await attachMonthlySources(workersFromRows(ocr.data, preview, job.fileName), job.ref, job.fileName));
+        for (const worker of workersFromRows(ocr.data, preview, job.fileName)) pending.push({ worker, ref: job.ref, fileName: job.fileName });
       } catch (error) { failed.push(`${job.fileName}: ${error instanceof Error ? error.message : "could not recover"}`); }
       onProgress(++done, jobs.length);
     }));
   }
-  return finishRead(workers, failed);
+  return completeRead(pending, failed);
 }
 
 /** Splits PDFs per page, stores each page, reads it with OCR and returns one Worker per card. */
@@ -122,7 +139,7 @@ export async function readCards(files: File[], onProgress: (done: number, total:
   const failed: string[] = [];
   for (const f of files) { try { pages.push(...(await splitTimeCardFile(f))); } catch (e) { failed.push(`${f.name}: ${e instanceof Error ? e.message : "could not open"}`); } }
   onProgress(0, pages.length);
-  const workers: Worker[] = [];
+  const pending: PendingWorker[] = [];
   let i = 0;
   const retryLater: { page: File; preview: Promise<string>; url?: string; error: string }[] = [];
   // Pages are independent; verification order within each card remains unchanged.
@@ -134,7 +151,7 @@ export async function readCards(files: File[], onProgress: (done: number, total:
     try {
       const ocr = await extractTimeCardData(ref, page.name);
       if (!ocr.ok) throw new Error(ocr.reason);
-      workers.push(...await attachMonthlySources(workersFromRows(ocr.data, await preview, page.name), ref, page.name));
+      for (const worker of workersFromRows(ocr.data, await preview, page.name)) pending.push({ worker, ref, fileName: page.name });
     } catch (e) { throw Object.assign(e instanceof Error ? e : new Error("could not be read"), { ref }); }
   };
   const readPage = async (page: File) => {
@@ -158,7 +175,7 @@ export async function readCards(files: File[], onProgress: (done: number, total:
     catch (e) { failed.push(`${item.page.name}: ${e instanceof Error ? e.message : item.error}`); }
     onProgress(++i, pages.length);
   }
-  return finishRead(workers, failed);
+  return completeRead(pending, failed);
 }
 
 function toTimeCard(w: Worker, month: string, site: string): TimeCard {
