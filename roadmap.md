@@ -1,5 +1,12 @@
 # Full-section UI/UX and workflow audit
 
+## Verified dates still appear blocked
+
+- [x] Identify the batch-wide check: confirming one date does not confirm other dates/cards, and the old message did not identify the remaining dates.
+- [x] Show remaining workers/dates with direct card selection, distinguish verified rows from pending warnings and retain source evidence and all generation safeguards.
+- [x] Twenty-two regressions pass; controlled 1206px/390px review confirms verified rows clear, remaining-card navigation works, edits reset confirmation and all verified dates allow the next step; preview build OK. These checks do not verify production saves.
+- [ ] Verify the owner's real signed-in review → saved claim. Blocker: self-hosted authentication has no authorized sandbox session.
+
 ## Published PDF reader loading failure
 
 - [x] Confirm the reported es module is pdf-lib and currently returns JavaScript with HTTP 200; this error happens before OCR, not at Gemini.

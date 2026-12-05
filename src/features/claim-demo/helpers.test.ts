@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rowMatches, problemCount, assertClaimMonthResolved, assertReviewedHours } from "./helpers";
+import { rowMatches, problemCount, pendingDateReviews, assertClaimMonthResolved, assertReviewedHours } from "./helpers";
 import type { DayEntry, Worker } from "./types";
 
 const day: DayEntry = { day: 16, status: "work", inTime: "07:00", outTime: "20:00", g: 8, ot: 4 };
@@ -30,4 +30,16 @@ test("month confusion stays editable for preview and blocks generation until man
   const edited = { ...worker, month: "2026-11", monthIssue: undefined };
   expect(problemCount(edited)).toBe(0);
   expect(() => assertClaimMonthResolved([edited])).not.toThrow();
+});
+test("confirming one card never blocks that date again or silently approves other cards", () => {
+  const first: Worker = { id: "kawser", name: "Kawser", code: "V-584", category: "", address: "", flags: [], days: [{ ...day, day: 21, ocrIssue: "Uncertain OCR", reviewConfirmed: true }], site: "", preview: "", isPdf: false, fileName: "one.pdf" };
+  const second: Worker = { ...first, id: "apon", name: "Apon", days: [{ ...day, day: 18, ocrIssue: "Uncertain OCR" }, { ...day, day: 5, ocrIssue: "Uncertain OCR" }] };
+  expect(pendingDateReviews([first, second])).toEqual([{ workerId: "apon", name: "Apon", days: [5, 18] }]);
+  expect(() => assertReviewedHours([first])).not.toThrow();
+  expect(() => assertReviewedHours([first, second])).toThrow("Apon — dates 5, 18");
+  const verified = { ...second, days: second.days.map(d => ({ ...d, reviewConfirmed: true })) };
+  expect(pendingDateReviews([first, verified])).toEqual([]);
+  expect(() => assertReviewedHours([first, verified])).not.toThrow();
+  const edited = { ...first, days: first.days.map(d => ({ ...d, ot: 7, reviewConfirmed: false })) };
+  expect(pendingDateReviews([edited])).toEqual([{ workerId: "kawser", name: "Kawser", days: [21] }]);
 });

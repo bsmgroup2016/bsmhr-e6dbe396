@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Worker, FieldFlag } from "./types";
-import { isSunday, problemCount, rowMatches, surname, weekday, workerTotals } from "./helpers";
+import { isSunday, needsDayReview, pendingDateReviews, rowMatches, surname, weekday, workerTotals } from "./helpers";
 import { DevNote } from "./shared";
 import { CardPreview } from "./card-preview";
 
@@ -21,16 +22,27 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
   onConfirm: (wid: string, day: number, checked: boolean) => void;
   onBack: () => void; onNext: () => void;
 }) {
+  const [selected, setSelected] = useState(workers[0]?.id ?? "");
+  const pending = pendingDateReviews(workers);
+  const pendingCount = pending.reduce((total, item) => total + item.days.length, 0);
+  function openPending(workerId: string) {
+    setSelected(workerId);
+    requestAnimationFrame(() => document.getElementById("claim-review-pending")?.scrollIntoView({ block: "start", behavior: "instant" }));
+  }
   return (
     <div>
-      <Tabs defaultValue={workers[0]?.id}>
+      <div id="claim-review-pending" className="mb-4 border-b pb-3" role="status">
+        {pendingCount ? <><p className="text-sm font-medium text-warning">{pendingCount} date(s) still need verification across {pending.length} card(s)</p><div className="mt-2 flex flex-wrap gap-2">{pending.map(item => <Button key={item.workerId} variant="outline" size="sm" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => openPending(item.workerId)}>{item.name} · Dates {item.days.join(", ")}</Button>)}</div></> : <p className="text-sm font-medium text-success">All flagged dates verified. Ready for the claim sheet.</p>}
+      </div>
+      <Tabs value={workers.some(worker => worker.id === selected) ? selected : workers[0]?.id ?? ""} onValueChange={setSelected}>
         <TabsList className="h-auto flex-wrap">
           {workers.map((w) => {
-            const p = problemCount(w);
+            const p = w.days.filter(needsDayReview).length;
             return (
               <TabsTrigger key={w.id} value={w.id} className="gap-2">
                 {surname(w.name) || w.code || "Card"}
-                <span className={`rounded-full px-1.5 text-xs ${p ? "bg-warning/20 text-warning" : "bg-success/15 text-success"}`}>{p ? `⚠ ${p}` : "✓"}</span>
+                <span className={`rounded-full px-1.5 text-xs ${p ? "bg-warning/20 text-warning" : "bg-success/15 text-success"}`}>{p ? `${p} dates` : "✓"}</span>
+                {w.monthIssue && <span className="text-xs text-destructive">Month</span>}
               </TabsTrigger>
             );
           })}
@@ -63,7 +75,7 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
                       );
                     })}
                   </div>
-                  {w.days.some(d => d.ocrIssue || (d.status === "work" && !rowMatches(d))) && <ul className="space-y-2 text-xs text-warning" aria-label="OCR date warnings">{w.days.filter(d => d.ocrIssue || (d.status === "work" && !rowMatches(d))).map(d => <li key={d.day} className="space-y-1"><span>Day {d.day}: {d.ocrIssue || "Hours do not match / incomplete times"}</span><label className="flex items-center gap-2"><Checkbox checked={!!d.reviewConfirmed} onCheckedChange={v => onConfirm(w.id, d.day, v === true)} aria-label={`Verified original day ${d.day}`} />Verified against original</label></li>)}</ul>}
+                  {w.days.some(d => d.status === "work" && (d.ocrIssue || !rowMatches(d))) && <ul className="space-y-2 text-xs" aria-label="OCR date warnings">{w.days.filter(d => d.status === "work" && (d.ocrIssue || !rowMatches(d))).map(d => <li key={d.day} className={`space-y-1 ${d.reviewConfirmed ? "text-success" : "text-warning"}`}><span>Day {d.day}: {d.reviewConfirmed ? "Verified against original" : d.ocrIssue || "Hours do not match / incomplete times"}</span>{d.reviewConfirmed && <span className="block text-muted-foreground">Original reading concern: {d.ocrIssue || "Hours do not match / incomplete times"}</span>}<label className="flex items-center gap-2"><Checkbox checked={!!d.reviewConfirmed} onCheckedChange={v => onConfirm(w.id, d.day, v === true)} aria-label={`Verified original day ${d.day}`} />Verified against original</label></li>)}</ul>}
                   <div className="max-h-[380px] overflow-auto rounded-[10px] border">
                     <table className="w-full text-sm">
                       <thead className="sticky top-0 z-10 bg-muted">
@@ -73,7 +85,7 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
                         {w.days.map((d) => {
                           const sun = isSunday(year, month, d.day);
                           const ok = rowMatches(d);
-                          const bg = d.status !== "work" ? "bg-muted text-muted-foreground" : !ok || d.ocrIssue ? "bg-[var(--claim-bad)]" : sun ? "bg-[var(--claim-sun)]" : "";
+                          const bg = d.status !== "work" ? "bg-muted text-muted-foreground" : needsDayReview(d) ? "bg-[var(--claim-bad)]" : sun ? "bg-[var(--claim-sun)]" : "";
                           return (
                             <tr key={d.day} className={`border-t ${bg}`}>
                               <td className="px-2 py-1">{d.day}</td>
@@ -90,7 +102,7 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
                                     </td>
                                   ))}
                                   <td className="px-2 py-1 font-sans">
-                                    {d.ocrIssue ? <span className="block min-w-32 max-w-60 text-xs text-warning">{d.ocrIssue}</span> : ok ? <span className="text-success">✓</span> : <span className="text-xs text-warning">Hours do not match / incomplete times</span>}
+                                    {d.reviewConfirmed ? <span className="text-xs text-success">✓ Verified</span> : d.ocrIssue ? <span className="block min-w-32 max-w-60 text-xs text-warning">{d.ocrIssue}</span> : ok ? <span className="text-success">✓</span> : <span className="text-xs text-warning">Hours do not match / incomplete times</span>}
                                   </td>
                                 </>
                               ) : (
@@ -114,7 +126,7 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
           );
         })}
       </Tabs>
-      <div className="mt-4 flex justify-between"><Button variant="outline" onClick={onBack}>Back</Button><Button onClick={onNext}>Looks good, show claim sheet →</Button></div>
+      <div className="mt-4 flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={onBack}>Back</Button><Button onClick={() => { const first = pending[0]; if (first) openPending(first.workerId); else onNext(); }}>{pendingCount ? `Review remaining dates (${pendingCount}) →` : "Looks good, show claim sheet →"}</Button></div>
       <DevNote>
         <p>Each row is checked with <code>rowMatches()</code>: Out − In − 1h break must equal G + OT.</p>
         <p>Edits update the worker in page state; tab chips and totals re-derive from it.</p>
