@@ -1,5 +1,13 @@
 # Full-section UI/UX and workflow audit
 
+## Authorized OCR model fallback
+
+- [x] Confirm enabled direct-provider keys and available model IDs without changing Settings or AI Brain configuration.
+- [x] Added bounded same-provider fallback (Gemini 3.8 Flash / OpenAI 6.1 Sol), actual-model diagnostics and unchanged review safeguards; rejected keys/billing/quotas do not retry models.
+- [x] Real OpenAI fallback correctly read source checkout/OT (200, 7s); model-list reads 200. Gemini source and tiny main/fallback calls returned 402 / RESOURCE_EXHAUSTED. Settings and old records unchanged.
+- [ ] Verify successful Gemini fallback inference. Blocker: Google requests currently return 402 / RESOURCE_EXHAUSTED; owner must check billing, budget and quota.
+- [ ] Verify signed-in upload→saved claim→Excel. Blocker: external Auth has no authorized sandbox session; direct probes and tests are not this flow.
+
 ## Pre-review OCR accuracy hardening
 
 - [x] Compared all four stored sources and re-read them through real enabled providers: all 90 date/time/GW/OT rows match prior source-checked output (120+47, 240+90, 240+90, 120+47); no existing files/results changed.

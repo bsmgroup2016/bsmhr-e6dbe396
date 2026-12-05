@@ -108,13 +108,45 @@ describe("prepared backend consensus OCR", () => {
     expect(results[0]).toMatchObject({ tie_breaker_failed: true, row: { employee_name: null } });
     expect(results[0]?.flagged_fields).toContain("employee_name");
   });
-  test("mandatory Gemini authentication or missing-model failure never accepts router output", async () => {
-    for (const status of [401, 404]) {
+  test("mandatory Gemini authentication or account quota failure never bypasses the account", async () => {
+    for (const status of [401, 402, 403, 429]) {
       const h = harness(url => url.includes("googleapis.com") ? new Response(null, { status }) : completion({ rows: [row] }));
       await expect(verifyTimeCardConsensus(image, h.deps)).rejects.toThrow("Gemini OCR");
       expect(h.calls).toHaveLength(2);
       expect(h.calls.some(call => call.url.includes("api.openai.com"))).toBe(false);
     }
+  });
+  test("OpenAI billing failure does not spend on alternate models or later groups", async () => {
+    const good = Array.from({ length: 4 }, (_, index) => ({ ...row, date: `2026-11-0${index + 1}` }));
+    const h = harness(url => url.includes("googleapis.com") ? google(good) : url.includes("api.openai.com") ? new Response(null, { status: 402 }) : completion({ rows: good.map(r => ({ ...r, employee_name: "Other name" })) }));
+    const results = await verifyTimeCardConsensus(image, h.deps);
+    expect(h.calls.filter(c => c.url.includes("api.openai.com"))).toHaveLength(3);
+    expect(results.every(r => r.tie_breaker_failed)).toBe(true);
+  });
+  test("unavailable primary Gemini uses the authorized same-provider fallback and records its model", async () => {
+    const h = harness(url => url.includes("gemini-4-carbon") ? new Response(null, { status: 404 }) : url.includes("googleapis.com") ? google([row]) : completion({ rows: [row] }));
+    const result = await verifyTimeCardConsensus(image, h.deps);
+    expect(h.calls[2]?.url).toContain("gemini-3.8-flash:generateContent");
+    expect(result[0]?.verification_model).toBe("gemini-3.8-flash");
+    expect(result[0]?.row.ot_hours).toBe(4);
+  });
+  test("two primary Gemini timeouts use one alternate attempt, never an unbounded retry", async () => {
+    const h = harness(url => url.includes("gemini-4-carbon") ? Promise.reject(new DOMException("timeout", "TimeoutError")) : url.includes("googleapis.com") ? google([row]) : completion({ rows: [row] }));
+    expect((await verifyTimeCardConsensus(image, h.deps))[0]?.verification_model).toBe("gemini-3.8-flash");
+    expect(h.calls.filter(c => c.url.includes("googleapis.com"))).toHaveLength(3);
+  });
+  test("failed Gemini fallback identifies the attempted model instead of accepting router data", async () => {
+    const h = harness(url => url.includes("gemini-4-carbon") ? new Response(null, { status: 404 }) : url.includes("googleapis.com") ? new Response(null, { status: 402 }) : completion({ rows: [row] }));
+    await expect(verifyTimeCardConsensus(image, h.deps)).rejects.toThrow("gemini-3.8-flash");
+    expect(h.calls).toHaveLength(3);
+  });
+  test("OpenAI model failure retries only flagged cells with gpt-6.1-sol", async () => {
+    const h = harness((url, body) => url.includes("googleapis.com") ? google([row]) : url.includes("api.openai.com") ? body.model === "gpt-6.2-sol" ? new Response(null, { status: 503 }) : completion({ employee_name: row.employee_name }) : completion({ rows: [{ ...row, employee_name: "Disputed fixture" }] }));
+    const result = await verifyTimeCardConsensus(image, h.deps);
+    const calls = h.calls.filter(c => c.url.includes("api.openai.com"));
+    expect(calls.map(c => c.body.model)).toEqual(["gpt-6.2-sol", "gpt-6.1-sol"]);
+    expect(calls[1]?.body.response_format.json_schema.schema.required).toEqual(["employee_name"]);
+    expect(result[0]?.flagged_fields).toEqual([]);
   });
   test("missing worked dates cannot be silently dropped by the verifier", async () => {
     const h = harness(url => url.includes("googleapis.com") ? google([row]) : completion({ rows: [row, { ...row, date: "2026-11-02" }] }));

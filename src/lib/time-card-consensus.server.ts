@@ -7,6 +7,7 @@ import {
 import { TIME_CARD_READ_INSTRUCTION } from "@/core/time-card-read";
 import type { ActiveProvider } from "./api-integrations.server";
 import { OCR_MODELS } from "@/core/ocr-models";
+import { OCR_FALLBACK_MODELS, canFallbackOcrModel } from "./ocr-model-fallback.server";
 
 export const CARBON_MODEL = OCR_MODELS.Gemini;
 export const SOL_MODEL = OCR_MODELS.OpenAI;
@@ -22,16 +23,15 @@ export interface ConsensusDependencies {
   fetch?: typeof fetch;
 }
 export class ConsensusProviderError extends Error {
-  constructor(public provider: "Gemini" | "OpenAI" | "9Router", public status: number | null, public reason: "timeout" | "network" | "response" = "response") {
-    const model = provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : null;
-    super(`${provider} OCR ${status === 401 || status === 403 ? "authentication was rejected" : status === 404 ? "requested model is unavailable" : status === 429 ? "rate limit reached" : reason === "timeout" ? "request timed out" : reason === "network" ? "connection failed" : "verification could not complete"}${status ? ` (HTTP ${status})` : ""}${model ? ` — model ${model}` : ""}`);
+  constructor(public provider: "Gemini" | "OpenAI" | "9Router", public status: number | null, public reason: "timeout" | "network" | "response" = "response", public model: string | null = provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : null) {
+    super(`${provider} OCR ${status === 401 || status === 403 ? "authentication was rejected" : status === 402 ? "billing or account limit blocked the request" : status === 404 ? "requested model is unavailable" : status === 429 ? "rate limit reached" : reason === "timeout" ? "request timed out" : reason === "network" ? "connection failed" : "verification could not complete"}${status ? ` (HTTP ${status})` : ""}${model ? ` — model ${model}` : ""}`);
   }
 }
 function reportProviderFailure(provider: ConsensusProviderError["provider"], error: unknown) {
   // Only generated diagnostics; upstream text, keys, source images and worker identities never enter logs.
   console.warn("Timecard OCR provider failure", {
     provider,
-    model: provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : "configured AI Brain",
+    model: error instanceof ConsensusProviderError ? error.model : provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : "configured AI Brain",
     status: error instanceof ConsensusProviderError ? error.status : null,
     reason: error instanceof ConsensusProviderError ? error.reason : "invalid_response",
   });
@@ -61,19 +61,19 @@ function parseRouterAnswer(text: string): FlatTimeCard[] {
   });
   return flatTimeCardDocumentSchema.parse({ rows }).rows.map(normalizeFlatRow);
 }
-async function post(deps: ConsensusDependencies, provider: ConsensusProviderError["provider"], url: string, headers: Record<string, string>, body: unknown, timeout: number): Promise<unknown> {
+async function post(deps: ConsensusDependencies, provider: ConsensusProviderError["provider"], url: string, headers: Record<string, string>, body: unknown, timeout: number, model?: string): Promise<unknown> {
   const send = deps.fetch ?? fetch;
   let response: Response;
   try {
     response = await send(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
   } catch (error) {
-    throw new ConsensusProviderError(provider, null, error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "network");
+    throw new ConsensusProviderError(provider, null, error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "network", model);
   }
   if (!response.ok) {
     await response.body?.cancel();
-    throw new ConsensusProviderError(provider, response.status);
+    throw new ConsensusProviderError(provider, response.status, "response", model);
   }
-  try { return await response.json(); } catch { throw new ConsensusProviderError(provider, null); }
+  try { return await response.json(); } catch { throw new ConsensusProviderError(provider, null, "response", model); }
 }
 
 export function buildRouterRequest(dataUrl: string, router: ActiveProvider) {
@@ -120,22 +120,34 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
   if (deps.router) {
     try {
       const router = deps.router;
-      const response = await post(deps, "9Router", router.url, { Authorization: `Bearer ${router.key}`, ...router.extra }, buildRouterRequest(dataUrl, router), ROUTER_TIMEOUT_MS);
+      const response = await post(deps, "9Router", router.url, { Authorization: `Bearer ${router.key}`, ...router.extra }, buildRouterRequest(dataUrl, router), ROUTER_TIMEOUT_MS, router.model);
       initial = parseRouterAnswer(completionText(response));
     } catch (error) { reportProviderFailure("9Router", error); initial = null; }
   }
-  // Mandatory official Gemini verification: no alternative model/provider silently substitutes.
+  // Gemini remains mandatory; the owner authorizes bounded same-provider model fallback.
   // High-effort reading can exceed the request window on dense cards; the same model then re-reads with low thinking.
   const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${CARBON_MODEL}:generateContent`;
   let google: unknown;
+  let verificationModel: string = CARBON_MODEL;
+  const fallbackGemini = async (error: unknown) => {
+    if (!canFallbackOcrModel(error)) throw error;
+    verificationModel = OCR_FALLBACK_MODELS.Gemini;
+    console.info("Timecard OCR model fallback", { provider: "Gemini", model: verificationModel });
+    const request = buildGeminiRequest(dataUrl, initial);
+    request.generationConfig.thinkingConfig.thinkingLevel = "LOW";
+    return post(deps, "Gemini", `https://generativelanguage.googleapis.com/v1beta/models/${verificationModel}:generateContent`, { "x-goog-api-key": deps.geminiKey }, request, 120_000, verificationModel);
+  };
   try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, buildGeminiRequest(dataUrl, initial), 120_000); }
   catch (error) {
     reportProviderFailure("Gemini", error);
-    if (error instanceof ConsensusProviderError && [401, 403, 404].includes(error.status ?? 0)) throw error;
+    if (error instanceof ConsensusProviderError && [401, 402, 403, 429].includes(error.status ?? 0)) throw error;
     const quick = buildGeminiRequest(dataUrl, initial);
     quick.generationConfig.thinkingConfig.thinkingLevel = "LOW";
-    try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, quick, 150_000); }
-    catch (retryError) { reportProviderFailure("Gemini", retryError); throw retryError; }
+    if (error instanceof ConsensusProviderError && error.status === 404) google = await fallbackGemini(error);
+    else {
+      try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, quick, 150_000); }
+      catch (retryError) { reportProviderFailure("Gemini", retryError); google = await fallbackGemini(retryError); }
+    }
   }
   const response = google as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = response.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text ?? "").join("") ?? "";
@@ -156,7 +168,15 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
     if (fields.length && !paused) {
       try {
         if (!deps.openaiKey) throw new Error("Official OpenAI OCR key is not configured");
-        const answer = await post(deps, "OpenAI", "https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${deps.openaiKey}` }, buildOpenAiRequest(dataUrl, row, router, fields), 60_000);
+        const request = buildOpenAiRequest(dataUrl, row, router, fields);
+        let answer: unknown;
+        try { answer = await post(deps, "OpenAI", "https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${deps.openaiKey}` }, request, 60_000); }
+        catch (error) {
+          reportProviderFailure("OpenAI", error);
+          if (!canFallbackOcrModel(error)) throw error;
+          console.info("Timecard OCR model fallback", { provider: "OpenAI", model: OCR_FALLBACK_MODELS.OpenAI });
+          answer = await post(deps, "OpenAI", "https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${deps.openaiKey}` }, { ...request, model: OCR_FALLBACK_MODELS.OpenAI }, 60_000, OCR_FALLBACK_MODELS.OpenAI);
+        }
         const original = row;
         row = mergeTargetedResolution(row, fields, parseJson(completionText(answer)));
         // Compare to math/critical evidence again, not back to superseded 9Router disagreements.
@@ -168,10 +188,10 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
       } catch (error) {
         reportProviderFailure("OpenAI", error);
         failed = true;
-        if (error instanceof ConsensusProviderError && [401, 403, 404, 429].includes(error.status ?? 0)) paused = true;
+        if (error instanceof ConsensusProviderError && [401, 402, 403, 404, 429].includes(error.status ?? 0)) paused = true;
       }
     }
-    return { row, calculated_hours: calculatedHours(row), flagged_fields: remaining, tie_breaker_failed: failed || skipped };
+    return { row, calculated_hours: calculatedHours(row), flagged_fields: remaining, tie_breaker_failed: failed || skipped, verification_model: verificationModel };
   };
   // Independent flagged rows run in bounded groups, after router and mandatory Gemini.
   // Stop starting more targeted calls after a provider denial or quota response.

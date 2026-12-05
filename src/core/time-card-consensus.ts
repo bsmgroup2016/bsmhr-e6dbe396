@@ -110,7 +110,7 @@ export function mergeTargetedResolution(row: FlatTimeCard, fields: ConsensusFiel
   return normalizeFlatRow(flatTimeCardSchema.parse({ ...row, ...patch }));
 }
 
-export interface ConsensusResult { row: FlatTimeCard; calculated_hours: number | null; flagged_fields: ConsensusField[]; tie_breaker_failed: boolean }
+export interface ConsensusResult { row: FlatTimeCard; calculated_hours: number | null; flagged_fields: ConsensusField[]; tie_breaker_failed: boolean; verification_model?: string }
 export function toExistingClaimRows(results: ConsensusResult[]): ReadRow[] {
   const seen = new Set<string>();
   return results.map(result => {
@@ -133,7 +133,7 @@ export function toExistingClaimRows(results: ConsensusResult[]): ReadRow[] {
       ...(row.normal_hours !== null ? { normalHours: row.normal_hours } : duty ? { normalHours: duty.normalHours } : {}),
       ...(row.ot_hours !== null ? { otHours: row.ot_hours } : duty ? { otHours: duty.otHours } : {}),
       confidence: needsReview ? Math.min(row.confidence, 0.45) : row.confidence,
-      verifiedBy: needsReview ? "conflict" : "gemini-4-carbon",
+      verifiedBy: needsReview ? "conflict" : result.verification_model ?? "gemini-4-carbon",
       ...(needsReview ? { remarks: `Uncertain OCR: ${issues.join(", ") || "tie-breaker unavailable"} — verify the original card` } : {}),
     };
   });
