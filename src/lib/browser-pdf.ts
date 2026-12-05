@@ -1,7 +1,10 @@
 /** Browser-only PDF.js initialization, including compressed scan image decoders. */
+import { loadClientModule } from "@/core/module-load";
+
 export async function loadBrowserPdf(data: ArrayBuffer | Uint8Array) {
-  const pdfjs = await import("pdfjs-dist");
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  const origin = window.location.origin;
+  const pdfjs = await loadClientModule(() => import("pdfjs-dist"), url => import(/* @vite-ignore */ url) as Promise<typeof import("pdfjs-dist")>, origin);
+  pdfjs.GlobalWorkerOptions.workerSrc = (await loadClientModule(() => import("pdfjs-dist/build/pdf.worker.min.mjs?url"), url => import(/* @vite-ignore */ url) as Promise<{ default: string }>, origin)).default;
   const assets = import.meta.glob<string>("/node_modules/pdfjs-dist/wasm/*.wasm", { eager: true, query: "?url", import: "default" });
   class ScanBinaryDataFactory {
     async fetch({ kind, filename }: { kind: string; filename: string }) {

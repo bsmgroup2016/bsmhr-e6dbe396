@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import type { ClaimDetails } from "./types";
 import { DevNote } from "./shared";
+import { isModuleLoadError } from "@/core/module-load";
 
 const CHECKS = ["Converting PDF pages to images", "Reading name, ID and trade", "Reading 31 days of In / Out / G+OT", "Detecting crossed-out and OFF days", "Checking totals"];
 const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
@@ -64,6 +65,7 @@ export function StepUpload({ files, setFiles, details, setDetails, progress, fai
           {failed.length > 0 && (
             <div className="mt-3 rounded-[10px] border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
               {failed.map((f) => <div key={f}>{f}</div>)}
+              {failed.some(isModuleLoadError) && <div className="mt-3 space-y-2"><p>The PDF reader could not load. Refresh this page, select your PDF again, then press Read cards. This is not an AI model error.</p><Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh page</Button></div>}
             </div>
           )}
         </div>

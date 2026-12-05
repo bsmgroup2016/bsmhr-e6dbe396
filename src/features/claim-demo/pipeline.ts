@@ -12,6 +12,7 @@ import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
 import { assertClaimMonthResolved, assertReviewedHours } from "./helpers";
 import { loadBrowserPdf } from "@/lib/browser-pdf";
+import { isModuleLoadError } from "@/core/module-load";
 
 const tidyCode = (code: string) => { const m = /^\s*([A-Za-z](?:[\s.]*[A-Za-z])?)[\s.\-]*(\d+)\s*$/.exec(code); return m ? `${m[1].replace(/[\s.]/g, "").toUpperCase()}-${m[2]}` : code.trim(); };
 const split = (gw: number, ot: number) => (ot === 0 && gw > 8 ? { g: 8, ot: gw - 8 } : { g: gw, ot });
@@ -49,7 +50,7 @@ export async function previewUrl(page: File): Promise<string> {
       c.width = 0; c.height = 0;
       return URL.createObjectURL(b);
     } finally { await task.destroy(); }
-  } catch { throw new Error("Could not display all layers of the original card. Resume the saved scan to retry its preview."); }
+  } catch (error) { if (isModuleLoadError(error)) throw error; throw new Error("Could not display all layers of the original card. Resume the saved scan to retry its preview."); }
 }
 
 const READ_CONCURRENCY = 3;

@@ -1,5 +1,12 @@
 # Full-section UI/UX and workflow audit
 
+## Published PDF reader loading failure
+
+- [x] Confirm the reported es module is pdf-lib and currently returns JavaScript with HTTP 200; this error happens before OCR, not at Gemini.
+- [x] Add one bounded same-origin file-reader retry for PDF splitting/display and explicit manual refresh guidance without automatic reloads, business-request retries or settings changes.
+- [x] Sixteen focused tests pass; simulated failed-module recovery opens the original five-page PDF with one fresh request. Actual split/render checks preserve five PNG previews; 1206px/390px refresh guidance retains file selection and does not overflow. Read Upload, recovery, IPA, chat attachments, native media/legacy card viewers and PWA paths; shared browser PDF readers retry while native viewers do not import this module. No database/background renderer uses this chunk.
+- [ ] Verify signed-in published upload. Blocker: no authorized external-account browser session; latest changes require publication.
+
 ## Complete time-card preview and easier review
 
 - [x] Reproduce missing handwriting in the supplied five-page PDF: PDF.js omitted JBIG2 layers without its decoder.

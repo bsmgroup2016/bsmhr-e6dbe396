@@ -1,4 +1,5 @@
 import type { TimeCardIdentity } from "./time-card-matching";
+import { loadClientModule } from "./module-load";
 
 export interface BatchCardRow extends TimeCardIdentity {
   date: string;
@@ -33,7 +34,7 @@ export function groupTimeCardRows<T extends BatchCardRow>(rows: T[]): { identity
 /** Runs only from the file-upload handler; pdf-lib is pure JS, not a PDF renderer. */
 export async function splitTimeCardFile(file: File): Promise<File[]> {
   if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) return [file];
-  const { PDFDocument } = await import("pdf-lib");
+  const { PDFDocument } = await loadClientModule(() => import("pdf-lib"), url => import(/* @vite-ignore */ url) as Promise<typeof import("pdf-lib")>, typeof window === "undefined" ? "" : window.location.origin);
   const source = await PDFDocument.load(await file.arrayBuffer());
   if (source.getPageCount() === 0) throw new Error("The PDF has no pages");
   if (source.getPageCount() === 1) return [file];

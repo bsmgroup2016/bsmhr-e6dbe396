@@ -1,4 +1,5 @@
 // Browser-side reading of chat attachments: images become data URLs, documents become text.
+import { loadBrowserPdf } from "./browser-pdf";
 export type ChatAttachment = { name: string; kind: "image" | "file"; dataUrl?: string; text?: string };
 
 export const ATTACH_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.json";
@@ -32,16 +33,16 @@ export async function readAttachment(f: File): Promise<ChatAttachment> {
   } else if (lower.endsWith(".doc")) {
     throw new Error(`${f.name}: old .doc files are not supported. Save it as .docx or PDF.`);
   } else if (lower.endsWith(".pdf")) {
-    const pdfjs = await import("pdfjs-dist");
-    const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-    pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-    const doc = await pdfjs.getDocument({ data: new Uint8Array((await readAs(f, "buf")) as ArrayBuffer) }).promise;
-    const pages: string[] = [];
-    for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
-      const c = await (await doc.getPage(i)).getTextContent();
-      pages.push(c.items.map((it) => ("str" in it ? it.str : "")).join(" "));
-    }
-    text = pages.join("\n\n");
+    const task = await loadBrowserPdf(new Uint8Array((await readAs(f, "buf")) as ArrayBuffer));
+    try {
+      const doc = await task.promise;
+      const pages: string[] = [];
+      for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
+        const c = await (await doc.getPage(i)).getTextContent();
+        pages.push(c.items.map((it) => ("str" in it ? it.str : "")).join(" "));
+      }
+      text = pages.join("\n\n");
+    } finally { await task.destroy(); }
     if (!text.trim()) throw new Error(`${f.name} has no readable text. Attach it as an image instead.`);
   } else {
     text = (await readAs(f, "text")) as string;
