@@ -98,7 +98,9 @@ export async function recoverCards(onProgress: (done: number, total: number) => 
   for (let offset = 0; offset < jobs.length; offset += READ_CONCURRENCY) {
     await Promise.all(jobs.slice(offset, offset + READ_CONCURRENCY).map(async job => {
       try {
-        const ocr = await extractTimeCardData(job.ref, job.fileName);
+        let ocr = await extractTimeCardData(job.ref, job.fileName);
+        // Same retry as fresh uploads, so reopening the page never drops a busy card.
+        if (!ocr.ok) { await new Promise(r => setTimeout(r, 3000)); ocr = await extractTimeCardData(job.ref, job.fileName); }
         if (!ocr.ok) throw new Error(ocr.reason);
         const blob = await fetchR2Blob(job.ref);
         const preview = await previewUrl(new File([blob], job.fileName, { type: blob.type }));
