@@ -1,12 +1,12 @@
 # AI Brain service
 
-AI Brain has optional integrations for document review and chat; software calculations remain separate. Its initial transport setup did not send HR records to the provider.
+AI Brain is reserved for explicitly assigned internal advisory and automation tasks; software calculations remain separate. It is not a chat engine. Chat Brain and the configured chatbot providers handle chat only, while OCR is separately limited to direct Google Gemini and OpenAI.
 
 ## Backend and secrets
 
 This app uses its existing edge-hosted TanStack server route **POST /api/public/hr-brain**, not a separately deployed Supabase Edge Function. The handler explicitly checks the user's Supabase session and admin role because `/api/public/` bypasses site authentication. Access is admin-only until a future HR integration adds feature-specific authorization.
 
-Store `HR_BRAIN_API_KEY` in the encrypted project secret store; it is read only by the server. Optional `HR_BRAIN_BASE_URL` overrides the HTTPS default `https://api.bsmengg.com/v1`. The AI chatbot uses its own instance at `https://api2.bsmengg.com/v1` (override with `HR_BRAIN_CHATBOT_BASE_URL`), so OCR and advisory checks keep the `api.bsmengg.com` address. These project secrets are not automatically copied into the external Supabase Edge Function secret store.
+Store `HR_BRAIN_API_KEY` in the encrypted project secret store; it is read only by the server. Optional `HR_BRAIN_BASE_URL` overrides the HTTPS default `https://api.bsmengg.com/v1` for assigned internal tasks. Chat Brain is chat-only at `https://api2.bsmengg.com/v1` (override with `HR_BRAIN_CHATBOT_BASE_URL`). OCR uses neither Brain service. These project secrets are not automatically copied into the external Supabase Edge Function secret store.
 
 Requests always use model `hr-brain`, default `max_tokens: 2048`, and raise positive budgets below 1024 to 1024. Invalid nonpositive budgets are rejected. `systemPrompt` is prepended as a system message. Optional temperature and OpenAI function tools are forwarded; this transport does not execute tools.
 
@@ -34,9 +34,9 @@ const response = await callHrBrain({
 
 Settings → API Integration → Test AI Brain sends `Say OK` using the default 2048-token budget and displays the actual returned text and model. It does not change provider ordering or existing HR workflows.
 
-## Tool-calling check (25 November 2026)
+## Historical tool-calling transport check (25 November 2026)
 
-Rule: the chatbot assistant only works with a provider that can call tools, because every factual answer comes from `query_table`, `count_rows`, `describe_table`, `workforce_alerts` and `get_worker_files`.
+This was a provider capability check only; AI Brain is no longer connected to chat. Chat providers must support tools because factual answers come from `query_table`, `count_rows`, `describe_table`, `workforce_alerts` and `get_worker_files`.
 
 The real provider was called directly with the app's tool list and no HR data:
 
@@ -45,11 +45,11 @@ The real provider was called directly with the app's tool list and no HR data:
 - Feeding the tool result back produced the final answer. The number in that answer (37) was a fixture value supplied by the test, not a real worker count.
 - The upstream reports its own model name (`gemini-4-hydrogen`) even though the app always sends model `hr-brain`.
 
-Consequence: AI Brain is capable of driving the assistant's live data lookups, so it can sit in front of the existing chatbot chain rather than replace it. The route itself stays admin-only until feature-specific authorization is added, so a chatbot wiring must decide who may spend this service.
+The transport can drive tool calls, but this capability is reserved for explicitly assigned internal tasks and is not wired into the assistant.
 
-## Live chat toggle (25 November 2026)
+## Live Chat separation (5 December 2026)
 
-The owner chose AI Brain as an optional extra, not the primary engine. The default provider chain (Gemini → Groq → OpenRouter, staggered/hedged) is unchanged and handles every message by default. Admins see a brain toggle in the live chat header; when it is on, that message is sent with `engine: "hr-brain"`, and the live-chat route honors it only for callers with the admin role. `runAssistant` then calls the AI Brain upstream directly (server-side, `HR_BRAIN_API_KEY` secret, `stream: false`) with the same tool list and tool loop, so live data lookups work identically. Non-admin callers and toggled-off messages never touch the paid endpoint.
+Live Chat has no AI Brain control or `engine` request option. Its server route always calls the assistant through the configured chat provider chain, and the assistant has no direct AI Brain credential or endpoint path. Chat Brain remains chat-only; AI Brain remains available only to its assigned internal advisory/automation tasks and future explicitly assigned internal work.
 
 ## Runtime invocation check
 
@@ -79,6 +79,6 @@ These sibling paths were inspected for this invocation bug, not end-to-end retes
 
 ## Removed OCR reader
 
-Claude's reader, Settings test adapter and SDK dependency are removed. Shared provider resolution rejects old Claude/Anthropic OCR rows by endpoint, label or model before reading a key. Time-card Gemini/OpenAI disagreements remain flagged instead of invoking Claude; AI Brain fallback and other providers' saved toggles remain unchanged. No integration is recreated and no worker files or claim templates are modified.
+Claude's reader, Settings test adapter and SDK dependency are removed. Shared provider resolution rejects old Claude/Anthropic OCR rows by endpoint, label or model before reading a key. OCR is now limited to direct Google Gemini and OpenAI; AI Brain is not an OCR fallback. No integration is recreated and no worker files or claim templates are modified.
 
 Source coverage: employee IPA registration/onboarding (`employee-registration.tsx`), employee IPA/passport/work-permit/Particular/CSOC autofill (`employee-form.tsx`), document-register passport reads (`documents.tsx`), medical-bill reads (`medical-claims-panel.tsx`), spreadsheet column mapping (`data-io.tsx`), time-card upload/retry (`claim-demo/pipeline.ts`), shared browser service (`ocr.ts`), OCR dispatch/status routes, Settings provider loading/testing and the shared server resolver were read. All use the same server resolver; none has an independent Claude call. The AI Brain migration only inserts AI Brain and does not restore Claude. Searches found no separate OCR background job or database function invoking Claude. Existing records, permissions and provider toggles were not changed. Signed-in Settings and real uploaded-file flows remain unverified because an authorized external-account session is unavailable.

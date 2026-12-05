@@ -1,9 +1,16 @@
 # Full-section UI/UX and workflow audit
 
+## Separate Chat Brain from internal AI Brain
+
+- [x] Removed the Live Chat AI Brain control and legacy engine selection; Live Chat uses only the configured chat provider chain.
+- [x] Removed the assistant's direct Brain engine path so AI Brain remains internal-only and Chat Brain remains chat-only; other chat providers and internal AI Brain tasks are unchanged.
+- [x] Thirty focused Brain-separation and chat-provider regressions pass; the latest preview build is clean.
+- [ ] Verify a real signed-in Live Chat send/reply. Blocker: no authorized external-account browser session is available.
+
 ## Lock OCR to Gemini and OpenAI
 
 - [x] Removed OCR Add API, hid non-official OCR rows, and rejected new/non-official OCR integrations server-side.
-- [x] Restricted every OCR resolver to direct Gemini/OpenAI while preserving separate AI Brain chat/advisory editing; focused regressions pass and preview build is clean. Signed-in Settings interaction remains unverified.
+- [x] Restricted every OCR resolver to direct Gemini/OpenAI while preserving separate internal AI Brain advisory editing; focused regressions pass and preview build is clean. Signed-in Settings interaction remains unverified.
 
 ## Simplify Timecard OCR providers
 

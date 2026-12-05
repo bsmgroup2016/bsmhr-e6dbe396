@@ -3,10 +3,10 @@ import { z } from "zod";
 export const HR_BRAIN_MODEL = "hr-brain";
 export const HR_BRAIN_BASE_URL = "https://api.bsmengg.com/v1";
 
-/** The AI chatbot talks to its own AI Brain instance (owner instruction, 28 Nov 2026). */
+/** Chat Brain is reserved for chat; internal AI Brain tasks use the separate endpoint above. */
 export const CHATBOT_BRAIN_BASE_URL = "https://api2.bsmengg.com/v1";
 
-/** Resolve the chatbot endpoint, allowing a server-side override without touching OCR. */
+/** Resolve the Chat Brain endpoint without touching internal AI Brain tasks. */
 export function chatbotBrainBaseUrl(override?: string | undefined) {
   return (override?.trim() || CHATBOT_BRAIN_BASE_URL).replace(/\/+$/, "");
 }

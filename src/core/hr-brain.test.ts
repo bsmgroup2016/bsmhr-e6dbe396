@@ -8,8 +8,8 @@ import {
 } from "./hr-brain";
 import { handleHrBrain } from "../lib/hr-brain.server";
 
-describe("AI Brain endpoints", () => {
-  test("the chatbot uses api2 while OCR/advisory AI Brain keeps api", () => {
+describe("AI Brain and Chat Brain separation", () => {
+  test("Chat Brain uses api2 while internal AI Brain keeps api", () => {
     expect(CHATBOT_BRAIN_BASE_URL).toBe("https://api2.bsmengg.com/v1");
     expect(HR_BRAIN_BASE_URL).toBe("https://api.bsmengg.com/v1");
   });
@@ -18,14 +18,19 @@ describe("AI Brain endpoints", () => {
     expect(chatbotBrainBaseUrl("   ")).toBe(CHATBOT_BRAIN_BASE_URL);
     expect(chatbotBrainBaseUrl(undefined)).toBe(CHATBOT_BRAIN_BASE_URL);
   });
-  test("assistant.server routes the chatbot engine to api2, never to the OCR address", () => {
+  test("chat has no direct AI Brain engine or credential path", () => {
     const source = readFileSync("src/lib/assistant.server.ts", "utf8");
-    expect(source).toContain("chatbotBrainBaseUrl(");
     expect(source).not.toContain("HR_BRAIN_BASE_URL");
+    expect(source).not.toContain("HR_BRAIN_API_KEY");
+    expect(source).not.toContain("options.engine");
   });
-  test("OCR and the AI Brain route keep using the api.bsmengg.com address", () => {
-    expect(readFileSync("src/lib/ocr.server.ts", "utf8")).toContain("HR_BRAIN_BASE_URL");
+  test("Live Chat cannot select AI Brain in the browser or server request", () => {
+    expect(readFileSync("src/components/live-chat-widget.tsx", "utf8")).not.toContain("AI Brain");
+    expect(readFileSync("src/routes/api/public/live-chat.ts", "utf8")).not.toContain("hr-brain");
+  });
+  test("the internal AI Brain route keeps api while OCR remains independent", () => {
     expect(readFileSync("src/lib/hr-brain.server.ts", "utf8")).toContain("HR_BRAIN_BASE_URL");
+    expect(readFileSync("src/lib/ocr.server.ts", "utf8")).not.toContain("HR_BRAIN_BASE_URL");
   });
 });
 
