@@ -43,6 +43,15 @@ describe("monthly claim storage", () => {
     expect(corrected.slice(1).every(worker => !worker.monthIssue)).toBe(true);
     expect(() => singleCardMonth(corrected.map(worker => worker.month ?? ""))).not.toThrow();
   });
+  it("recovers November written in the year box without silently accepting its provisional year", () => {
+    const corrected = reconcileClaimYears([
+      { fileName: "CARDS_NOV_2026-page-1.pdf", month: "2011-11" },
+      { fileName: "CARDS_NOV_2026-page-2.pdf", month: "2026-11" },
+    ]);
+    expect(corrected[0]?.month).toBe("2026-11");
+    expect(corrected[0]?.monthIssue).toContain("OCR read 2011-11");
+    expect(corrected[0]?.monthConfirmed).toBe(false);
+  });
   it("uses two other cards for a year-only outlier but never changes the calendar month", () => {
     const corrected = reconcileClaimYears([
       { fileName: "one.pdf", month: "2020-11" },

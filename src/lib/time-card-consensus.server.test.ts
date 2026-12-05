@@ -80,6 +80,8 @@ describe("Gemini OCR with flagged-only OpenAI review", () => {
   });
   test("uses official gemini-4-carbon with high-resolution structured JSON", () => {
     const body = buildGeminiRequest(image);
+    expect(body.systemInstruction.parts[0]?.text).toContain("MISPLACED MONTH: if the month box is blank and the year box contains a handwritten integer from 1 to 12, interpret that integer as the MONTH");
+    expect(body.systemInstruction.parts[0]?.text).toContain("the batch review will confirm or correct that year from supporting evidence");
     expect(body.generationConfig).toMatchObject({ responseMimeType: "application/json", mediaResolution: "MEDIA_RESOLUTION_HIGH", thinkingConfig: { thinkingLevel: "HIGH" } });
     expect(body.generationConfig.responseJsonSchema.properties.rows.items.additionalProperties).toBe(false);
     expect(CARBON_MODEL).toBe("gemini-4-carbon");

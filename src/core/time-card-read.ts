@@ -8,7 +8,8 @@ export const TIME_CARD_READ_INSTRUCTION =
   "This is a scanned monthly worker time card, usually a Pentex \"WORK RECORD CARD\" (工友记工卡). A page may hold one or more physical cards; " +
   "number each physical card in reading order with cardIndex starting at 1 (front and back of the same worker are ONE card). " +
   "HEADER: year is the handwritten value beside 年/year, month beside 月份/month (abbreviated English months like Oct = 10). " +
-  "When the year line has a preprinted 20 followed by two handwritten digits, combine them: printed 20 plus handwritten 26 means 2026, never 2020. " +
+  "MISPLACED MONTH: if the month box is blank and the year box contains a handwritten integer from 1 to 12, interpret that integer as the MONTH. Do not report the month as missing and do not discard its daily rows. If the year box also has preprinted 20, provisionally combine it with those handwritten digits for a structurally valid date; the batch review will confirm or correct that year from supporting evidence. " +
+  "Otherwise, when the year line has a preprinted 20 followed by two handwritten digits, combine them: printed 20 plus handwritten 26 means 2026, never 2020. " +
   "siteName is the handwritten value beside the printed 工场/Site label in the header box. workerName is beside 姓名/Name. " +
   "The Address/地址 line usually holds the staff P-file code (e.g. PC-34) — return it as employeeCode, never as siteName. fin is beside Identity Card No/身份证号码. " +
   "DAILY TABLE: read EVERY date row 1 to 31 (left half 1–15, right half 16–31). On these cards the columns are used as: " +
