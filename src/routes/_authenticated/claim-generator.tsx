@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/app-shell";
@@ -12,7 +12,7 @@ import { UnreadPages } from "@/features/claim-demo/unread-pages";
 import { StepClaim } from "@/features/claim-demo/step-claim";
 import { StepExport } from "@/features/claim-demo/step-export";
 import { readCards, recoverCards } from "@/features/claim-demo/pipeline";
-import { clearPendingTimeCardJobs } from "@/lib/ocr";
+import { clearPendingTimeCardJobs, pendingTimeCardJobs } from "@/lib/ocr";
 import { activeClaimTemplate, loadClaimTemplate, saveClaimTemplate } from "@/lib/claim-template";
 import { assertReviewedHours } from "@/features/claim-demo/helpers";
 
@@ -44,21 +44,17 @@ function ClaimGeneratorPage() {
   const [failed, setFailed] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const recoveryStarted = useRef(false);
+  const reading = useRef(false);
+  const [savedPages, setSavedPages] = useState(0);
   const [y, m] = details.month.split("-").map(Number);
 
   useEffect(() => { activeClaimTemplate().then((t) => t && setTemplate(t.original_name)).catch(() => {}); }, []);
 
   useEffect(() => {
-    if (recoveryStarted.current) return;
-    recoveryStarted.current = true;
-    void recoverCards((done, total) => setProgress({ done, total })).then(r => {
-      if (r.failed.length) setFailed(r.failed);
-      if (!r.workers.length) return;
-      setWorkers(r.workers);
-      setDetails(d => ({ ...d, site: r.site || d.site, month: r.month || d.month }));
-      setStep(1); setReached(1);
-    }).catch(error => toast.error(error instanceof Error ? error.message : "Could not recover OCR results")).finally(() => setProgress(null));
+    let active = true;
+    // Inspect local references only. Opening this page must never start OCR or polling.
+    void pendingTimeCardJobs().then(jobs => { if (active) setSavedPages(jobs.length); }).catch(() => {});
+    return () => { active = false; };
   }, []);
 
   const go = (n: number) => {
@@ -73,9 +69,12 @@ function ClaimGeneratorPage() {
   const confirm = (wid: string, day: number, checked: boolean) => setWorkers(ws => ws.map(w => w.id !== wid ? w : { ...w, days: w.days.map(d => d.day === day ? { ...d, reviewConfirmed: checked } : d) }));
 
   async function read() {
+    if (reading.current || !files.length) return;
+    reading.current = true;
     setProgress({ done: 0, total: 0 }); setFailed([]);
     try {
       await clearPendingTimeCardJobs();
+      setSavedPages(0);
       const r = await readCards(files, (done, total) => setProgress({ done, total }), details.month);
       setFailed(r.failed);
       if (!r.workers.length) { toast.error("No time cards could be read"); return; }
@@ -86,12 +85,14 @@ function ClaimGeneratorPage() {
       else toast.success(`${r.workers.length} Work Record Card(s) found`);
       go(1);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read the cards"); }
-    finally { setProgress(null); }
+    finally { reading.current = false; setProgress(null); }
   }
 
-  function restart() { void clearPendingTimeCardJobs(); workers.forEach((w) => URL.revokeObjectURL(w.preview)); setWorkers([]); setFiles([]); setFailed([]); setDetails(emptyDetails()); setStep(0); setReached(0); }
+  function restart() { if (reading.current) return; void clearPendingTimeCardJobs(); setSavedPages(0); workers.forEach((w) => URL.revokeObjectURL(w.preview)); setWorkers([]); setFiles([]); setFailed([]); setDetails(emptyDetails()); setStep(0); setReached(0); }
 
   async function retryMissing() {
+    if (reading.current) return;
+    reading.current = true;
     setProgress({ done: 0, total: 0 });
     try {
       const result = await recoverCards((done, total) => setProgress({ done, total }));
@@ -104,10 +105,15 @@ function ClaimGeneratorPage() {
         }
         return [...merged.values()];
       });
+      if (result.workers.length && step === 0) {
+        setDetails(d => ({ ...d, site: result.site || d.site, month: result.month || d.month }));
+        setStep(1); setReached(1);
+      }
+      setSavedPages(result.workers.length ? 0 : result.failed.length);
       if (result.failed.length) toast.error(`${result.failed.length} page(s) still need attention`);
       else toast.success("All saved pages recovered");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not recover missing pages"); }
-    finally { setProgress(null); }
+    finally { reading.current = false; setProgress(null); }
   }
 
   async function downloadTemplate() {
@@ -160,6 +166,12 @@ function ClaimGeneratorPage() {
       </div>
 
       <div className="rounded-[10px] border bg-card p-4 md:p-5">
+        {step === 0 && progress === null && savedPages > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+            <span className="text-sm text-muted-foreground">Previous scan · {savedPages} saved page(s)</span>
+            <Button variant="outline" onClick={() => void retryMissing()}><RotateCcw className="mr-2 h-4 w-4" />Resume previous scan</Button>
+          </div>
+        )}
         {step > 0 && <UnreadPages failed={failed} readCount={workers.length} progress={progress} onRetry={() => void retryMissing()} />}
         {step === 0 && <StepUpload files={files} setFiles={setFiles} details={details} setDetails={setDetails} progress={progress} failed={failed} onRead={() => void read()} />}
         {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onConfirm={confirm} onBack={() => setStep(0)} onNext={() => go(2)} />}

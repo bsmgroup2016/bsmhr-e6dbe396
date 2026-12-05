@@ -1,5 +1,11 @@
 # Full-section UI/UX and workflow audit
 
+## Timecard upload opens idle
+
+- [x] Remove automatic saved-job recovery on page entry; keep saved scans available through an explicit Resume previous scan control and prevent duplicate concurrent read actions.
+- [x] Controlled actual-page checks at 1206px/390px confirm four saved jobs do not start reading, a new PDF can be selected, Read runs only on click, and explicit recovery failures remain retryable; no browser errors. Fourteen recovery/reference/hour regressions pass and preview build is clean.
+- [ ] Verify the same flow with the owner's signed-in account and real PDF. Blocker: external authentication cannot mint an authorized sandbox session; controlled browser checks do not verify production uploads or OCR.
+
 ## Separate Chat Brain from internal AI Brain
 
 - [x] Removed the Live Chat AI Brain control and legacy engine selection; Live Chat uses only the configured chat provider chain.
