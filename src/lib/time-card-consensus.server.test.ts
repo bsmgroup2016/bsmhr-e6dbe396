@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildGeminiRequest, buildOpenAiRequest, verifyTimeCardConsensus, CARBON_MODEL, SOL_MODEL, ROUTER_TIMEOUT_MS, TARGETED_STATIC_PROMPT, type ConsensusDependencies } from "./time-card-consensus.server";
+import { buildGeminiRequest, buildOpenAiRequest, verifyTimeCardConsensus, ConsensusProviderError, CARBON_MODEL, SOL_MODEL, ROUTER_TIMEOUT_MS, TARGETED_STATIC_PROMPT, type ConsensusDependencies } from "./time-card-consensus.server";
 import type { FlatTimeCard } from "@/core/time-card-consensus";
 
 const image = "data:image/png;base64,Zml4dHVyZQ==";
@@ -20,6 +20,12 @@ function harness(handle: (url: string, body: Record<string, any>) => Response | 
 }
 
 describe("prepared backend consensus OCR", () => {
+  test("provider diagnostics distinguish unavailable model, quota and timeout", () => {
+    expect(new ConsensusProviderError("Gemini", 404).message).toBe("Gemini OCR requested model is unavailable (HTTP 404) — model gemini-4-carbon");
+    expect(new ConsensusProviderError("OpenAI", 429).message).toBe("OpenAI OCR rate limit reached (HTTP 429) — model gpt-6.2-sol");
+    expect(new ConsensusProviderError("Gemini", null, "timeout").reason).toBe("timeout");
+    expect(new ConsensusProviderError("Gemini", null, "network").message).toContain("connection failed");
+  });
   test("independent flagged rows run three at a time and retain date order and hours", async () => {
     const good = Array.from({ length: 7 }, (_, index) => ({ ...row, date: `2026-11-${String(index + 1).padStart(2, "0")}` }));
     let active = 0, maximum = 0;

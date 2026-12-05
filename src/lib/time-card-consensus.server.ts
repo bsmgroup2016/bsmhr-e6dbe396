@@ -22,9 +22,19 @@ export interface ConsensusDependencies {
   fetch?: typeof fetch;
 }
 export class ConsensusProviderError extends Error {
-  constructor(public provider: "Gemini" | "OpenAI" | "9Router", public status: number | null) {
-    super(`${provider} OCR ${status === 401 || status === 403 ? "authentication was rejected" : status === 404 ? "requested model is unavailable" : status === 429 ? "rate limit reached" : "verification could not complete"}${status ? ` (HTTP ${status})` : ""}`);
+  constructor(public provider: "Gemini" | "OpenAI" | "9Router", public status: number | null, public reason: "timeout" | "network" | "response" = "response") {
+    const model = provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : null;
+    super(`${provider} OCR ${status === 401 || status === 403 ? "authentication was rejected" : status === 404 ? "requested model is unavailable" : status === 429 ? "rate limit reached" : reason === "timeout" ? "request timed out" : reason === "network" ? "connection failed" : "verification could not complete"}${status ? ` (HTTP ${status})` : ""}${model ? ` — model ${model}` : ""}`);
   }
+}
+function reportProviderFailure(provider: ConsensusProviderError["provider"], error: unknown) {
+  // Only generated diagnostics; upstream text, keys, source images and worker identities never enter logs.
+  console.warn("Timecard OCR provider failure", {
+    provider,
+    model: provider === "Gemini" ? CARBON_MODEL : provider === "OpenAI" ? SOL_MODEL : "configured AI Brain",
+    status: error instanceof ConsensusProviderError ? error.status : null,
+    reason: error instanceof ConsensusProviderError ? error.reason : "invalid_response",
+  });
 }
 function imageParts(dataUrl: string) {
   const match = /^data:(image\/(?:png|jpeg|webp|gif)|application\/pdf);base64,([A-Za-z0-9+/=\r\n]+)$/.exec(dataUrl);
@@ -56,7 +66,9 @@ async function post(deps: ConsensusDependencies, provider: ConsensusProviderErro
   let response: Response;
   try {
     response = await send(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
-  } catch { throw new ConsensusProviderError(provider, null); }
+  } catch (error) {
+    throw new ConsensusProviderError(provider, null, error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "network");
+  }
   if (!response.ok) {
     await response.body?.cancel();
     throw new ConsensusProviderError(provider, response.status);
@@ -109,7 +121,7 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
       const router = deps.router;
       const response = await post(deps, "9Router", router.url, { Authorization: `Bearer ${router.key}`, ...router.extra }, buildRouterRequest(dataUrl, router), ROUTER_TIMEOUT_MS);
       initial = parseRouterAnswer(completionText(response));
-    } catch { initial = null; }
+    } catch (error) { reportProviderFailure("9Router", error); initial = null; }
   }
   // Mandatory official Gemini verification: no alternative model/provider silently substitutes.
   // High-effort reading can exceed the request window on dense cards; the same model then re-reads with low thinking.
@@ -117,10 +129,12 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
   let google: unknown;
   try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, buildGeminiRequest(dataUrl, initial), 120_000); }
   catch (error) {
+    reportProviderFailure("Gemini", error);
     if (error instanceof ConsensusProviderError && [401, 403, 404].includes(error.status ?? 0)) throw error;
     const quick = buildGeminiRequest(dataUrl, initial);
     quick.generationConfig.thinkingConfig.thinkingLevel = "LOW";
-    google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, quick, 150_000);
+    try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, quick, 150_000); }
+    catch (retryError) { reportProviderFailure("Gemini", retryError); throw retryError; }
   }
   const response = google as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = response.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text ?? "").join("") ?? "";
@@ -148,6 +162,7 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
         // Written GW/OT still use the existing deterministic claim rule; never AI arithmetic.
         flatTimeCardSchema.parse(row);
       } catch (error) {
+        reportProviderFailure("OpenAI", error);
         failed = true;
         if (error instanceof ConsensusProviderError && [401, 403, 404, 429].includes(error.status ?? 0)) paused = true;
       }

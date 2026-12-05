@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { r2Client } from "./r2.server";
 import type { ReadRow } from "@/core/time-card-read";
+import { ConsensusProviderError } from "./time-card-consensus.server";
 
 const jobSchema = z.object({ id: z.string().uuid(), owner: z.string().uuid(), source: z.string(), createdAt: z.number(), updatedAt: z.number(), status: z.enum(["queued", "running", "complete", "failed"]), data: z.array(z.unknown()).optional(), error: z.string().optional() });
 export type OcrJob = z.infer<typeof jobSchema>;
@@ -86,7 +87,7 @@ export async function runOcrJob(job: OcrJob, read: (source: string) => Promise<R
   } catch (error) {
     // Persist only safe app-level errors, never raw upstream bodies/headers.
     const message = error instanceof Error ? error.message : "OCR could not complete";
-    const safe = /authentication was rejected|requested model is unavailable|Uncertain OCR|Unclear time-card|Duplicate time-card/.test(message)
+    const safe = error instanceof ConsensusProviderError || /authentication was rejected|requested model is unavailable|Uncertain OCR|Unclear time-card|Duplicate time-card/.test(message)
       ? message.slice(0, 300) : "OCR could not complete. Retry the time card; no claim was generated.";
     final = { ...running, status: "failed", updatedAt: Date.now(), error: safe };
   }

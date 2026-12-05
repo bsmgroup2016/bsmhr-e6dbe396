@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createOcrJob, readOwnedOcrJob, runOcrJob, ocrJobResponse, r2ObjectTag, type OcrJob, type OcrJobStore } from "./ocr-jobs.server";
 import { consumeOcrJob } from "./ocr-job-polling";
+import { ConsensusProviderError } from "./time-card-consensus.server";
 
 const owner = "00000000-0000-4000-8000-000000000001";
 const other = "00000000-0000-4000-8000-000000000002";
@@ -12,6 +13,13 @@ function memoryStore() {
 }
 
 describe("private R2 OCR job contract", () => {
+  test("failed Gemini jobs retain the model and timeout reason for review", async () => {
+    const h = memoryStore(), job = await createOcrJob(owner, "time-cards/fixture.png", h.store);
+    const result = await runOcrJob(job, async () => { throw new ConsensusProviderError("Gemini", null, "timeout"); }, h.store);
+    expect(result.status).toBe("failed");
+    expect(result.error).toBe("Gemini OCR request timed out — model gemini-4-carbon");
+    expect(result.data).toBeUndefined();
+  });
   test("compressed read tags retain the strong object tag needed by conditional writes", () => {
     expect(r2ObjectTag('W/"fixture-object-tag"')).toBe('"fixture-object-tag"');
     expect(r2ObjectTag('"fixture-object-tag"')).toBe('"fixture-object-tag"');

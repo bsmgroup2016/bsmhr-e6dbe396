@@ -1,5 +1,12 @@
 # Full-section UI/UX and workflow audit
 
+## OCR provider failure reporting
+
+- [x] Preserve typed provider/model failure diagnostics for unread-page review; log safe fallback failures without changing providers, model selection or claim math.
+- [x] 50 provider/job/consensus/recovery tests pass; preview build OK. Controlled actual review at 1206px/390px displays named fourth-page failure with Gemini model/timeout and retry state without browser errors.
+- [x] Rule checked: AI failures must be diagnosable without secrets or silent lost cards. Read provider/router/Gemini/OpenAI catches, direct and job OCR GET/POST, job sanitization, browser polling, fresh/final/reopen pipeline, Upload/Review warnings and retired time-cards redirect. Typed terminal errors now survive all user-facing paths; best-effort provider failures log safe diagnostics and uncertain cells remain flagged. No OCR database function is used; settings, models, arithmetic and existing completed records unchanged.
+- [ ] Confirm the cause of historical generic failures. Blocker: their saved jobs contain no provider cause and published/preview logs for the last hour returned no OCR entries; cannot infer a model failure from those records.
+
 ## Four-card partial OCR recovery
 
 - [x] Correct retries that reused terminal failed jobs; retain unread-page errors and offer recovery alongside successful review cards without replacing edits.
