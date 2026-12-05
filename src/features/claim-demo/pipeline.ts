@@ -11,6 +11,7 @@ import { buildClaimSheetFromCard, deleteClaimSheet, getClaimSheets, getClients, 
 import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
 import { assertClaimMonthResolved, assertReviewedHours } from "./helpers";
+import { loadBrowserPdf } from "@/lib/browser-pdf";
 
 const tidyCode = (code: string) => { const m = /^\s*([A-Za-z](?:[\s.]*[A-Za-z])?)[\s.\-]*(\d+)\s*$/.exec(code); return m ? `${m[1].replace(/[\s.]/g, "").toUpperCase()}-${m[2]}` : code.trim(); };
 const split = (gw: number, ot: number) => (ot === 0 && gw > 8 ? { g: 8, ot: gw - 8 } : { g: gw, ot });
@@ -31,21 +32,24 @@ function toDays(month: string, entries: TimeCardEntry[]): DayEntry[] {
 }
 
 /** PDFs are drawn to an image so the preview never depends on the browser's PDF viewer. */
-async function previewUrl(page: File): Promise<string> {
+export async function previewUrl(page: File): Promise<string> {
   if (page.type !== "application/pdf") return URL.createObjectURL(page);
   try {
-    const pdfjs = await import("pdfjs-dist");
-    const worker = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-    pdfjs.GlobalWorkerOptions.workerSrc = worker;
-    const pdf = await pdfjs.getDocument({ data: await page.arrayBuffer() }).promise;
-    const p = await pdf.getPage(1);
-    const vp = p.getViewport({ scale: 2 });
-    const c = document.createElement("canvas");
-    c.width = vp.width; c.height = vp.height;
-    await p.render({ canvasContext: c.getContext("2d")!, viewport: vp, canvas: c } as never).promise;
-    const b = await new Promise<Blob>((r) => c.toBlob((x) => r(x!), "image/jpeg", 0.9));
-    return URL.createObjectURL(b);
-  } catch { return URL.createObjectURL(page); }
+    const task = await loadBrowserPdf(await page.arrayBuffer());
+    try {
+      const pdf = await task.promise;
+      const p = await pdf.getPage(1);
+      const vp = p.getViewport({ scale: 3 });
+      const c = document.createElement("canvas");
+      c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+      const context = c.getContext("2d");
+      if (!context) throw new Error("Card display unavailable");
+      await p.render({ canvasContext: context, viewport: vp, canvas: c }).promise;
+      const b = await new Promise<Blob>((resolve, reject) => c.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not display card")), "image/png"));
+      c.width = 0; c.height = 0;
+      return URL.createObjectURL(b);
+    } finally { await task.destroy(); }
+  } catch { throw new Error("Could not display all layers of the original card. Resume the saved scan to retry its preview."); }
 }
 
 const READ_CONCURRENCY = 3;
@@ -156,6 +160,9 @@ export async function readCards(files: File[], onProgress: (done: number, total:
   };
   const readPage = async (page: File) => {
     const preview = previewUrl(page);
+    // Rendering may fail before OCR finishes; retain that error for the named page
+    // failure without an unhandled promise or a misleading incomplete image.
+    void preview.catch(() => {});
     let url: string | undefined;
     for (let tries = 0; tries < 2; tries++) {
       try { await attempt(page, preview, url); onProgress(++i, pages.length); return; }

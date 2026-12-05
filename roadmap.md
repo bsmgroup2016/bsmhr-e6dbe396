@@ -1,5 +1,12 @@
 # Full-section UI/UX and workflow audit
 
+## Complete time-card preview and easier review
+
+- [x] Reproduce missing handwriting in the supplied five-page PDF: PDF.js omitted JBIG2 layers without its decoder.
+- [x] Supply bundled scan decoders, render lossless full-layer previews and add zoom/fit/expand controls; apply the same fix to original IPA display.
+- [x] All five original pages and actual split-page PNG previews render complete handwriting without decoder warnings; 1206px/390px review zoom, scroll, expand, fit and close pass without overflow. Focused claim regressions pass. Native PDF viewers and direct file downloads retain originals; OCR sends the original PDF, and no database renderer is involved.
+- [ ] Verify real signed-in upload through saved claim/download. Blocker: external-account browser session is unavailable; no production writes or OCR settings changed.
+
 ## November time-card year correction
 
 - [x] Saved R2 jobs confirm PC-121 alone was read as November 2020 while the other four cards were November 2026; filename/batch-supported year-only reconciliation now precedes monthly source keys and stable ids, while genuine calendar-month differences remain blocked.

@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Worker, FieldFlag } from "./types";
 import { isSunday, problemCount, rowMatches, surname, weekday, workerTotals } from "./helpers";
 import { DevNote } from "./shared";
+import { CardPreview } from "./card-preview";
 
 const FIELDS: { key: FieldFlag["field"]; label: string; prop: keyof Worker }[] = [
   { key: "name", label: "Staff Name", prop: "name" },
@@ -44,10 +45,7 @@ export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, on
                 </div>
               )}
               <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                <figure className="rounded-[10px] border bg-card p-2">
-                  {w.isPdf ? <iframe src={w.preview} title={`Scanned card for ${w.name}`} className="h-[600px] w-full rounded" /> : <a href={w.preview} target="_blank" rel="noreferrer" title="Open full size"><img src={w.preview} alt={`Scanned card for ${w.name}`} className="w-full rounded" /></a>}
-                  <figcaption className="mt-2 text-xs text-muted-foreground">Scanned card (days 1–15 on the left, 16–31 on the right)</figcaption>
-                </figure>
+                <CardPreview url={w.preview} name={w.name || w.code} isPdf={w.isPdf} />
                 <div className="min-w-0 space-y-3">
                   <div className="flex flex-wrap gap-2 text-xs">
                     {["Qty → In", "Site No. → Out", "Amount '8+3' → G-Hrs + OT"].map((p) => (

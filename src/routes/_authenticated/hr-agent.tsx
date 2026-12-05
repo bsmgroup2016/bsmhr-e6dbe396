@@ -15,7 +15,14 @@ import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/hr-agent")({
-  head: () => ({ meta: [{ title: "HR Agent" }] }),
+  head: () => ({ meta: [
+    { title: "HR Agent — BSM HR" },
+    { name: "description", content: "Your private HR conversations and workforce assistance in BSM HR." },
+    { property: "og:title", content: "HR Agent — BSM HR" },
+    { property: "og:description", content: "Your private HR conversations and workforce assistance in BSM HR." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: HrAgentPage,
 });
 

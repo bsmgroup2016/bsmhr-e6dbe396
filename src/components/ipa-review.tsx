@@ -5,6 +5,7 @@ import { AiBrainAuto } from "@/components/ai-brain-assist";
 import { fetchR2Blob } from "@/lib/r2";
 import { IPA_DETAIL_FIELDS } from "@/core/ipa-detail-fields";
 import type { IpaExtract } from "@/core/ipa-registration";
+import { loadBrowserPdf } from "@/lib/browser-pdf";
 
 const labelFor = (key: string) => IPA_DETAIL_FIELDS.find(field => field.key === key)?.label ?? key.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
 
@@ -26,9 +27,7 @@ export function IpaReview({ url, extracted, reviewed, onReviewed }: { url: strin
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const pdfFile = String.fromCharCode(...bytes.slice(0, 5)) === "%PDF-";
         if (pdfFile) {
-          const pdfjs = await import("pdfjs-dist");
-          pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-          const task = pdfjs.getDocument({ data: bytes });
+          const task = await loadBrowserPdf(bytes);
           dispose = () => { void task.destroy(); };
           if (cancelled) { dispose(); return; }
           const pdf = await task.promise;

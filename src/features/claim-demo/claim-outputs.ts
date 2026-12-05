@@ -60,7 +60,7 @@ export async function downloadPayslips(workers: Worker[], month: string) {
 }
 
 /** Time-card previews (object URLs) → JPEG data URLs that jsPDF can embed; one per scanned page. */
-async function cardImages(workers: Worker[]) {
+export async function cardImages(workers: Worker[]) {
   const urls = [...new Set(workers.map((w) => w.preview).filter(Boolean))];
   const out: string[] = [];
   for (const url of urls) {
@@ -71,11 +71,11 @@ async function cardImages(workers: Worker[]) {
       const canvas = document.createElement("canvas");
       canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
       const ctx = canvas.getContext("2d");
-      if (!ctx) continue;
+      if (!ctx) throw new Error("Card display unavailable");
       ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
       out.push(canvas.toDataURL("image/jpeg", 0.85));
-    } catch { /* a card that cannot be drawn is left out; the invoice and claim still go out */ }
+    } catch { throw new Error("Could not include an original time card. Return to Review and resume the saved scan before downloading this bundle."); }
   }
   return out;
 }
