@@ -1,9 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { calculatedHours, flaggedFields, mergeTargetedResolution, normalizeDate, normalizeTime, toExistingClaimRows, type FlatTimeCard } from "./time-card-consensus";
+import { calculatedHours, flaggedFields, matchingRouterRow, mergeTargetedResolution, normalizeDate, normalizeTime, toExistingClaimRows, type FlatTimeCard } from "./time-card-consensus";
 
 const fixture: FlatTimeCard = { card_index: 1, employee_name: "OCR Fixture", employee_code: "B-999", fin: null, site_name: "Fixture Site", date: "2026-11-01", in_time: "07:00", out_time: "20:00", break_minutes: 60, reported_total_hours: 12, confidence: 0.9, normal_hours: 8, ot_hours: 4 };
 
 describe("consensus OCR deterministic rules", () => {
+  test("absent printed lunch does not turn a correct 8+4 day into a false OCR error", () => {
+    expect(flaggedFields({ ...fixture, break_minutes: null, reported_total_hours: null }, null)).toEqual([]);
+  });
+  test("written normal and OT are checked separately even when their sum matches", () => {
+    expect(flaggedFields({ ...fixture, normal_hours: 9, ot_hours: 3 }, null)).toEqual(expect.arrayContaining(["normal_hours", "ot_hours"]));
+  });
+  test("matching never falls back to another date's position", () => {
+    expect(matchingRouterRow([{ ...fixture, date: "2026-11-02" }], fixture, 0)).toBeNull();
+  });
+  test("claim output rechecks unsafe hours even when caller supplied no flags", () => {
+    expect(toExistingClaimRows([{ row: { ...fixture, normal_hours: 9, ot_hours: 3 }, calculated_hours: 12, flagged_fields: [], tie_breaker_failed: false }])[0]).toMatchObject({ verifiedBy: "conflict", confidence: 0.45 });
+  });
+  test("source October card preserves worked Sunday 18 and decimal OT without adding unrecorded dates", () => {
+    const dates = [16, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30, 31];
+    const rows = toExistingClaimRows(dates.map(day => ({ row: { ...fixture, date: `2026-10-${day}`, in_time: "08:00", out_time: day === 18 ? "17:00" : day === 24 ? "19:00" : [16, 17, 20].includes(day) ? "22:00" : "20:00", normal_hours: 8, ot_hours: day === 18 ? 0 : day === 24 ? 2 : [16, 17, 20].includes(day) ? 5 : 3, reported_total_hours: null, break_minutes: null }, calculated_hours: null, flagged_fields: [], tie_breaker_failed: false })));
+    expect(rows.map(r => Number(r.date.slice(8)))).toEqual(dates);
+    expect(rows.find(r => r.date === "2026-10-18")).toMatchObject({ normalHours: 8, otHours: 0 });
+    expect(rows.some(r => r.date === "2026-10-25")).toBe(false);
+    expect(rows.reduce((sum, r) => sum + (r.otHours ?? 0), 0)).toBe(47);
+    expect(toExistingClaimRows([{ row: { ...fixture, out_time: "20:30", ot_hours: 4.5, reported_total_hours: 12.5 }, calculated_hours: 12.5, flagged_fields: [], tie_breaker_failed: false }])[0]?.otHours).toBe(4.5);
+  });
   test("normalizes Singapore dates to YYYY-MM-DD without inventing invalid dates", () => {
     expect(normalizeDate("1/11/2026")).toBe("2026-11-01");
     expect(normalizeDate("2026-02-30")).toBeNull();
@@ -36,9 +57,10 @@ describe("consensus OCR deterministic rules", () => {
       expect(flaggedFields({ ...fixture, out_time }, null)).toEqual(expect.arrayContaining(["in_time", "out_time"]));
     }
   });
-  test("compares normalized reader cells field-by-field, including confidence", () => {
+  test("compares source cells without treating different high confidence scores as written differences", () => {
     expect(flaggedFields(fixture, { ...fixture, date: "1/11/2026", in_time: "0700" })).toEqual([]);
-    expect(flaggedFields(fixture, { ...fixture, confidence: 0.8 })).toEqual(["confidence"]);
+    expect(flaggedFields(fixture, { ...fixture, confidence: 0.8 })).toEqual([]);
+    expect(flaggedFields(fixture, { ...fixture, confidence: 0.79 })).toEqual(["confidence"]);
     expect(flaggedFields(fixture, { ...fixture, employee_name: "Different name" })).toEqual(["employee_name"]);
   });
   test("only flagged values can be merged and original readings are not mutated", () => {

@@ -6,6 +6,8 @@ export interface DayEntry {
   outTime: string | null;
   g: number | null;
   ot: number | null;
+  ocrIssue?: string;
+  reviewConfirmed?: boolean;
 }
 export interface FieldFlag { field: "name" | "code" | "category" | "address"; reason: string }
 export interface Worker {

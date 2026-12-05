@@ -10,6 +10,7 @@ import { extractTimeCardData, pendingTimeCardJobs, type TimeCardExtractRow } fro
 import { buildClaimSheetFromCard, deleteClaimSheet, getClaimSheets, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
 import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
+import { assertReviewedHours } from "./helpers";
 
 const tidyCode = (code: string) => { const m = /^\s*([A-Za-z](?:[\s.]*[A-Za-z])?)[\s.\-]*(\d+)\s*$/.exec(code); return m ? `${m[1].replace(/[\s.]/g, "").toUpperCase()}-${m[2]}` : code.trim(); };
 const split = (gw: number, ot: number) => (ot === 0 && gw > 8 ? { g: 8, ot: gw - 8 } : { g: gw, ot });
@@ -23,7 +24,9 @@ function toDays(month: string, entries: TimeCardEntry[]): DayEntry[] {
     if (/\bOFF\b/i.test(e.remarks ?? "") && !e.normalHours && !e.otHours) return { day, status: "off", inTime: null, outTime: null, g: null, ot: null };
     const c = countedCardHours(e);
     const h = split(c.normalHours, c.otHours);
-    return { day, status: "work", inTime: e.checkIn ?? null, outTime: e.checkOut ?? null, g: h.g, ot: h.ot };
+    const uncertain = (e.confidence ?? 1) < 0.8 || /Uncertain OCR/i.test(e.remarks ?? "");
+    return { day, status: "work", inTime: e.checkIn ?? null, outTime: e.checkOut ?? null, g: h.g, ot: h.ot,
+      ...(uncertain ? { ocrIssue: e.remarks || "Uncertain OCR — verify this date against the original card" } : {}) };
   });
 }
 
@@ -164,11 +167,13 @@ function toTimeCard(w: Worker, month: string, site: string): TimeCard {
   const entries: TimeCardEntry[] = w.days.filter((d) => d.status === "work" && ((d.g ?? 0) + (d.ot ?? 0)) > 0).map((d) => ({
     date: `${month}-${String(d.day).padStart(2, "0")}`, workerName: w.name, employeeCode: w.code, siteName: site, siteId,
     checkIn: d.inTime ?? undefined, checkOut: d.outTime ?? undefined, normalHours: d.g ?? 0, otHours: d.ot ?? 0, resolution: "Accepted", reviewApproved: true,
+    ...(d.ocrIssue ? { remarks: `${d.ocrIssue} · Manually verified against source` } : {}),
   }));
   return { id: w.id, employeeId: matchCardWorker(employees, { workerName: w.name, employeeCode: w.code }), periodStart: `${month}-01`, periodEnd: `${month}-${daysInMonth(month)}`, fileName: w.fileName, status: "Draft", entries };
 }
 
 function drafts(workers: Worker[], month: string, site: string) {
+  assertReviewedHours(workers);
   const employees = getEmployees();
   const companyId = getCurrentCompany();
   return workers.map((w) => toTimeCard(w, month, site)).map((card) => {

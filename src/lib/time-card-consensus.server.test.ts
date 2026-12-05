@@ -58,9 +58,9 @@ describe("prepared backend consensus OCR", () => {
     expect(body.generationConfig.responseJsonSchema.properties.rows.items.additionalProperties).toBe(false);
     expect(CARBON_MODEL).toBe("gemini-4-carbon");
   });
-  test("uses gpt-6.2-sol, high effort, strict flagged-only output and a 300-token cap", () => {
+  test("targeted high-effort reading has room for reasoning and strict flagged-only output", () => {
     const body = buildOpenAiRequest(image, row, null, ["out_time"]);
-    expect(body).toMatchObject({ model: "gpt-6.2-sol", reasoning_effort: "high", max_completion_tokens: 300 });
+    expect(body).toMatchObject({ model: "gpt-6.2-sol", reasoning_effort: "high", max_completion_tokens: 2000 });
     expect(SOL_MODEL).toBe("gpt-6.2-sol");
     expect(body.response_format.json_schema.strict).toBe(true);
     expect(body.response_format.json_schema.schema.required).toEqual(["out_time"]);
@@ -83,14 +83,15 @@ describe("prepared backend consensus OCR", () => {
     for (const failure of ["rate", "timeout", "json"] as const) {
       const h = harness(url => {
         if (url.includes("googleapis.com")) return google([row]);
+        if (url.includes("api.openai.com")) return completion({ employee_name: row.employee_name, date: row.date, in_time: row.in_time, out_time: row.out_time, normal_hours: row.normal_hours, ot_hours: row.ot_hours });
         if (failure === "rate") return new Response(null, { status: 429 });
         if (failure === "timeout") throw new DOMException("Fixture timeout", "TimeoutError");
         return Response.json({ choices: [{ message: { content: "not JSON" } }] });
       });
       const results = await verifyTimeCardConsensus(image, h.deps);
-      expect(h.calls).toHaveLength(2);
+      expect(h.calls).toHaveLength(3);
       expect(results[0]?.flagged_fields).toEqual([]);
-      expect(h.calls[1]?.body.contents[0].parts[1].text).toBe("ninerouter_json: null");
+      expect(h.calls[1]?.body.contents[0].parts[1].text).not.toContain("ninerouter_json");
     }
   });
   test("flagged disagreement alone triggers OpenAI and superseded router values stay superseded", async () => {
@@ -124,5 +125,13 @@ describe("prepared backend consensus OCR", () => {
     const result = await verifyTimeCardConsensus(image, h.deps);
     expect(result[0]?.tie_breaker_failed).toBe(true);
     expect(result[0]?.row.ot_hours).toBe(4);
+  });
+  test("a third different reading stays uncertain instead of claiming consensus", async () => {
+    const h = harness(url => url.includes("googleapis.com") ? google([row]) : url.includes("api.openai.com") ? completion({ employee_name: "Third unsupported name" }) : completion({ rows: [{ ...row, employee_name: "Other reader name" }] }));
+    expect((await verifyTimeCardConsensus(image, h.deps))[0]?.flagged_fields).toContain("employee_name");
+  });
+  test("missing router evidence cannot become verified when targeted checking fails", async () => {
+    const h = harness(url => url.includes("googleapis.com") ? google([row]) : new Response(null, { status: 429 }));
+    expect((await verifyTimeCardConsensus(image, h.deps))[0]).toMatchObject({ tie_breaker_failed: true, flagged_fields: expect.arrayContaining(["in_time", "out_time", "normal_hours", "ot_hours"]) });
   });
 });

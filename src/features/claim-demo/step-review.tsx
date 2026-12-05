@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Worker, FieldFlag } from "./types";
 import { isSunday, problemCount, rowMatches, surname, weekday, workerTotals } from "./helpers";
@@ -13,9 +14,10 @@ const FIELDS: { key: FieldFlag["field"]; label: string; prop: keyof Worker }[] =
 ];
 
 
-export function StepReview({ workers, year, month, onEdit, onBack, onNext }: {
+export function StepReview({ workers, year, month, onEdit, onConfirm, onBack, onNext }: {
   workers: Worker[]; year: number; month: number;
   onEdit: (wid: string, day: number, key: "g" | "ot", v: number | null) => void;
+  onConfirm: (wid: string, day: number, checked: boolean) => void;
   onBack: () => void; onNext: () => void;
 }) {
   return (
@@ -58,6 +60,7 @@ export function StepReview({ workers, year, month, onEdit, onBack, onNext }: {
                       );
                     })}
                   </div>
+                  {w.days.some(d => d.ocrIssue || (d.status === "work" && !rowMatches(d))) && <ul className="space-y-2 text-xs text-warning" aria-label="OCR date warnings">{w.days.filter(d => d.ocrIssue || (d.status === "work" && !rowMatches(d))).map(d => <li key={d.day} className="space-y-1"><span>Day {d.day}: {d.ocrIssue || "Hours do not match / incomplete times"}</span><label className="flex items-center gap-2"><Checkbox checked={!!d.reviewConfirmed} onCheckedChange={v => onConfirm(w.id, d.day, v === true)} aria-label={`Verified original day ${d.day}`} />Verified against original</label></li>)}</ul>}
                   <div className="max-h-[380px] overflow-auto rounded-[10px] border">
                     <table className="w-full text-sm">
                       <thead className="sticky top-0 z-10 bg-muted">
@@ -67,7 +70,7 @@ export function StepReview({ workers, year, month, onEdit, onBack, onNext }: {
                         {w.days.map((d) => {
                           const sun = isSunday(year, month, d.day);
                           const ok = rowMatches(d);
-                          const bg = d.status !== "work" ? "bg-muted text-muted-foreground" : !ok ? "bg-[var(--claim-bad)]" : sun ? "bg-[var(--claim-sun)]" : "";
+                          const bg = d.status !== "work" ? "bg-muted text-muted-foreground" : !ok || d.ocrIssue ? "bg-[var(--claim-bad)]" : sun ? "bg-[var(--claim-sun)]" : "";
                           return (
                             <tr key={d.day} className={`border-t ${bg}`}>
                               <td className="px-2 py-1">{d.day}</td>
@@ -84,7 +87,7 @@ export function StepReview({ workers, year, month, onEdit, onBack, onNext }: {
                                     </td>
                                   ))}
                                   <td className="px-2 py-1 font-sans">
-                                    {ok ? <span className="text-success">✓</span> : <span className="whitespace-nowrap rounded-full bg-warning/20 px-2 text-xs text-warning">Out does not match</span>}
+                                    {d.ocrIssue ? <span className="block min-w-32 max-w-60 text-xs text-warning">{d.ocrIssue}</span> : ok ? <span className="text-success">✓</span> : <span className="text-xs text-warning">Hours do not match / incomplete times</span>}
                                   </td>
                                 </>
                               ) : (

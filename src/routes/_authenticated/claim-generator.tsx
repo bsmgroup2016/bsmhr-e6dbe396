@@ -14,6 +14,7 @@ import { StepExport } from "@/features/claim-demo/step-export";
 import { readCards, recoverCards } from "@/features/claim-demo/pipeline";
 import { clearPendingTimeCardJobs } from "@/lib/ocr";
 import { activeClaimTemplate, loadClaimTemplate, saveClaimTemplate } from "@/lib/claim-template";
+import { assertReviewedHours } from "@/features/claim-demo/helpers";
 
 export const Route = createFileRoute("/_authenticated/claim-generator")({
   head: () => ({
@@ -60,9 +61,16 @@ function ClaimGeneratorPage() {
     }).catch(error => toast.error(error instanceof Error ? error.message : "Could not recover OCR results")).finally(() => setProgress(null));
   }, []);
 
-  const go = (n: number) => { setStep(n); setReached((r) => Math.max(r, n)); };
+  const go = (n: number) => {
+    if (n >= 2) {
+      if (failed.length) { toast.error("Recover all unread pages before generating a claim sheet"); return; }
+      try { assertReviewedHours(workers); } catch (error) { toast.error(error instanceof Error ? error.message : "Review the flagged dates"); return; }
+    }
+    setStep(n); setReached((r) => Math.max(r, n));
+  };
   const edit = (wid: string, day: number, key: "g" | "ot", v: number | null) =>
-    setWorkers((ws) => ws.map((w) => (w.id !== wid ? w : { ...w, days: w.days.map((d) => (d.day === day ? { ...d, [key]: v } : d)) })));
+    setWorkers((ws) => ws.map((w) => (w.id !== wid ? w : { ...w, days: w.days.map((d) => (d.day === day ? { ...d, [key]: v, reviewConfirmed: false } : d)) })));
+  const confirm = (wid: string, day: number, checked: boolean) => setWorkers(ws => ws.map(w => w.id !== wid ? w : { ...w, days: w.days.map(d => d.day === day ? { ...d, reviewConfirmed: checked } : d) }));
 
   async function read() {
     setProgress({ done: 0, total: 0 }); setFailed([]);
@@ -140,7 +148,7 @@ function ClaimGeneratorPage() {
         {STEPS.map((s, i) => {
           const done = i < step, active = i === step, disabled = i > reached || progress !== null;
           return (
-            <button key={s} type="button" disabled={disabled} onClick={() => setStep(i)}
+            <button key={s} type="button" disabled={disabled} onClick={() => go(i)}
               className={`flex items-center gap-3 rounded-[10px] border bg-card p-3 text-left disabled:opacity-50 ${active ? "border-2 border-primary" : ""}`}>
               <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold ${done ? "bg-success text-success-foreground" : active ? "bg-primary text-primary-foreground" : "bg-muted"}`}>
                 {done ? <Check className="h-4 w-4" /> : i + 1}
@@ -154,7 +162,7 @@ function ClaimGeneratorPage() {
       <div className="rounded-[10px] border bg-card p-4 md:p-5">
         {step > 0 && <UnreadPages failed={failed} readCount={workers.length} progress={progress} onRetry={() => void retryMissing()} />}
         {step === 0 && <StepUpload files={files} setFiles={setFiles} details={details} setDetails={setDetails} progress={progress} failed={failed} onRead={() => void read()} />}
-        {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onBack={() => setStep(0)} onNext={() => go(2)} />}
+        {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onConfirm={confirm} onBack={() => setStep(0)} onNext={() => go(2)} />}
         {step === 2 && <StepClaim workers={workers} details={details} year={y} month={m} onBack={() => setStep(1)} onNext={() => go(3)} />}
         {step === 3 && <StepExport workers={workers} details={details} onBack={() => setStep(2)} onRestart={restart} />}
       </div>

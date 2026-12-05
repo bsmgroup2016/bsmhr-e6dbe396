@@ -1,17 +1,27 @@
 import type { DayEntry, Worker } from "./types";
+import { normalizeTime } from "@/core/time-card-consensus";
+import { splitDutyHours } from "@/core/work-hours";
 
 export const BREAK_HOURS = 1;
 const toH = (t: string) => { const c = t.replace(/[^0-9]/g, "").padStart(4, "0"); return Number(c.slice(0, -2)) + Number(c.slice(-2)) / 60; };
 
 /** True when Out − In − break equals G + OT (non-work rows always pass). */
 export function rowMatches(d: DayEntry): boolean {
-  if (d.status !== "work" || !d.inTime || !d.outTime) return true;
+  if (d.status !== "work") return true;
+  if (!d.inTime || !d.outTime || !normalizeTime(d.inTime) || !normalizeTime(d.outTime) || d.g === null || d.ot === null) return false;
   const span = toH(d.outTime) - toH(d.inTime);
-  if (!Number.isFinite(span) || span <= 0) return true;
-  return Math.abs(toH(d.outTime) - toH(d.inTime) - BREAK_HOURS - ((d.g ?? 0) + (d.ot ?? 0))) < 0.01;
+  if (!Number.isFinite(span) || span <= 0) return false;
+  const expected = splitDutyHours(span);
+  return d.g === expected.normalHours && d.ot === expected.otHours;
 }
 export const mismatchCount = (w: Worker) => w.days.filter((d) => !rowMatches(d)).length;
-export const problemCount = (w: Worker) => mismatchCount(w) + w.flags.length;
+export const needsDayReview = (d: DayEntry) => d.status === "work" && (!rowMatches(d) || !!d.ocrIssue) && !d.reviewConfirmed;
+export const problemCount = (w: Worker) => w.days.filter(needsDayReview).length + w.flags.length;
+export function assertReviewedHours(workers: Worker[]) {
+  if (workers.some(w => w.days.some(needsDayReview))) throw new Error("Verify each flagged date against the original card before generating the claim sheet");
+  if (workers.some(w => w.days.some(d => d.status === "work" && [d.g, d.ot].some(h => h === null || !Number.isFinite(h) || h < 0 || h > 24)))) throw new Error("Enter valid normal and OT hours for every worked date");
+  if (workers.some(w => w.days.some(d => d.status === "work" && (d.g ?? 0) + (d.ot ?? 0) <= 0))) throw new Error("A worked date cannot have zero hours; verify the original before generating");
+}
 
 export function workerTotals(w: Worker) {
   const work = w.days.filter((d) => d.status === "work");

@@ -2,3 +2,4 @@
 - Claim generation saves a verified monthly workbook before confirmed relational claim writes; retain other batches/projects and put only small file references in snapshot rows so full-month roll-ups remain queryable.
 - Full-month summary/saved-payroll salary generation refreshes caller-visible paginated collections independently of screen filters; template-based salary calculation stays blocked until the owner supplies its template and rules.
 - UnreadPages retains named per-page OCR failures beside review results; recovery merges by source-derived card id and preserves existing edits, preventing partial scans from appearing complete.
+- Day-level OCR evidence survives review and saving; flagged dates require explicit source confirmation before claim generation, and edits reset confirmation so warnings cannot silently become approved hours.

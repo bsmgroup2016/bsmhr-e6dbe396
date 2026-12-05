@@ -1,5 +1,12 @@
 # Full-section UI/UX and workflow audit
 
+## Pre-review OCR accuracy hardening
+
+- [x] Compared all four stored sources and re-read them through real enabled providers: all 90 date/time/GW/OT rows match prior source-checked output (120+47, 240+90, 240+90, 120+47); no existing files/results changed.
+- [x] Hardened independent evidence, written-hour checks, unsupported third answers and missing corroboration; preserved date warnings and explicit source confirmation before generation, including mobile; edits reset confirmation.
+- [x] 127 focused tests passed before the final confidence-score refinement; controlled 1206px/390px review tests pass and preview build OK. Real reader probes confirmed AI Brain/Gemini timeout retries, three Rakibul Sunday OT concerns and score-only Zahid warnings; differing high scores no longer count as conflicting source cells.
+- [ ] Verify real signed-in upload→review→saved claim→Excel. Blocker: external Auth cannot supply an authorized sandbox session; direct real-provider four-card reading and controlled UI are not this flow.
+
 ## OCR provider failure reporting
 
 - [x] Preserve typed provider/model failure diagnostics for unread-page review; log safe fallback failures without changing providers, model selection or claim math.

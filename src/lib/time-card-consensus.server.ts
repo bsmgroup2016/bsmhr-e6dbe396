@@ -89,8 +89,9 @@ export function buildRouterRequest(dataUrl: string, router: ActiveProvider) {
 export function buildGeminiRequest(dataUrl: string, initial: FlatTimeCard[] | null) {
   const media = imageParts(dataUrl);
   return {
-    systemInstruction: { parts: [{ text: `${READ_PROMPT}\nIndependently read the original image first. Then verify each initial 9Router cell against the original. Never treat 9Router as ground truth.` }] },
-    contents: [{ role: "user", parts: [{ inlineData: { mimeType: media.mimeType, data: media.data } }, { text: `ninerouter_json: ${JSON.stringify(initial)}` }] }],
+    systemInstruction: { parts: [{ text: `${READ_PROMPT}\nRead the original independently. Inspect both halves, every handwritten row, decimal OT and crossed/OFF dates. Do not copy neighbouring rows. Recheck date alignment before returning.` }] },
+    // Do not expose the first reader's answer: it anchors the supposedly independent read.
+    contents: [{ role: "user", parts: [{ inlineData: { mimeType: media.mimeType, data: media.data } }, { text: "Read all physical cards and every worked date directly from the original." }] }],
     generationConfig: { responseMimeType: "application/json", responseJsonSchema: FLAT_DOCUMENT_JSON_SCHEMA, mediaResolution: "MEDIA_RESOLUTION_HIGH", thinkingConfig: { thinkingLevel: "HIGH" } },
   };
 }
@@ -98,13 +99,13 @@ export function buildOpenAiRequest(dataUrl: string, row: FlatTimeCard, initial: 
   const media = imageParts(dataUrl);
   const properties = Object.fromEntries(fields.map(field => [field, FLAT_ROW_JSON_SCHEMA.properties[field]]));
   return {
-    model: SOL_MODEL, stream: false, reasoning_effort: "high", max_completion_tokens: 300,
+    model: SOL_MODEL, stream: false, reasoning_effort: "high", max_completion_tokens: 2000,
     response_format: { type: "json_schema", json_schema: { name: "timecard_flagged_cells", strict: true, schema: { type: "object", additionalProperties: false, properties, required: fields } } },
     messages: [
       { role: "system", content: TARGETED_STATIC_PROMPT },
       { role: "user", content: [
         media.mimeType === "application/pdf" ? { type: "file", file: { filename: "timecard.pdf", file_data: dataUrl } } : { type: "image_url", image_url: { url: dataUrl } },
-        { type: "text", text: JSON.stringify({ card_index: row.card_index, date: row.date, flagged_fields: fields, ninerouter_json: initial, gemini_json: row }) },
+        { type: "text", text: JSON.stringify({ card_index: row.card_index, date: row.date, flagged_fields: fields, instruction: "Locate this physical card/date and transcribe only these fields from the original; do not infer missing values." }) },
       ] },
     ],
   };
@@ -149,16 +150,19 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
   let paused = false;
   const resolveRow = async (verifiedRow: FlatTimeCard, index: number): Promise<ConsensusResult> => {
     const router = matchingRouterRow(initial, verifiedRow, index);
-    const fields = flaggedFields(verifiedRow, router);
+    const fields = router ? flaggedFields(verifiedRow, router) : [...new Set<ConsensusField>([...flaggedFields(verifiedRow, null), "employee_name", "date", "in_time", "out_time", "normal_hours", "ot_hours"])];
     const skipped = fields.length > 0 && paused;
     let row = verifiedRow, remaining = fields, failed = false;
     if (fields.length && !paused) {
       try {
         if (!deps.openaiKey) throw new Error("Official OpenAI OCR key is not configured");
         const answer = await post(deps, "OpenAI", "https://api.openai.com/v1/chat/completions", { Authorization: `Bearer ${deps.openaiKey}` }, buildOpenAiRequest(dataUrl, row, router, fields), 60_000);
+        const original = row;
         row = mergeTargetedResolution(row, fields, parseJson(completionText(answer)));
         // Compare to math/critical evidence again, not back to superseded 9Router disagreements.
-        remaining = flaggedFields(row, null);
+        // A third, unsupported reading is not a consensus. Two independent readers
+        // must support a corrected value; otherwise keep the exact field uncertain.
+        remaining = [...new Set([...flaggedFields(row, null), ...fields.filter(field => row[field] !== original[field] && (!router || row[field] !== router[field]))])];
         // Written GW/OT still use the existing deterministic claim rule; never AI arithmetic.
         flatTimeCardSchema.parse(row);
       } catch (error) {

@@ -68,14 +68,16 @@ export function flaggedFields(gemini: FlatTimeCard, router: FlatTimeCard | null)
   const verified = normalizeFlatRow(gemini), initial = router ? normalizeFlatRow(router) : null;
   const flagged = new Set<ConsensusField>();
   for (const field of CONSENSUS_FIELDS) {
+    // Scores are estimates, not transcribed cells: 0.90 vs 0.95 is not a source disagreement.
+    if (field === "confidence") continue;
     if (initial && initial[field] !== verified[field]) flagged.add(field);
   }
   for (const field of ["employee_name", "date", "in_time", "out_time"] as const) {
     if (verified[field] === null || verified.confidence < 0.8) flagged.add(field);
   }
-  if (verified.confidence < 0.8) flagged.add("confidence");
-  if (verified.break_minutes === null) flagged.add("break_minutes");
-  if (verified.reported_total_hours === null) flagged.add("reported_total_hours");
+  if (verified.confidence < 0.8 || (initial && initial.confidence < 0.8)) flagged.add("confidence");
+  // Printed cards often omit lunch. Validate claim hours with the company duty rule,
+  // without asking a reader to invent a source break or total.
   if (verified.in_time && verified.out_time && minutes(verified.out_time) <= minutes(verified.in_time)) {
     flagged.add("in_time"); flagged.add("out_time");
   }
@@ -84,6 +86,12 @@ export function flaggedFields(gemini: FlatTimeCard, router: FlatTimeCard | null)
   if (hours !== null && verified.reported_total_hours !== null && Math.abs(hours - verified.reported_total_hours) > 0.25) {
     flagged.add("reported_total_hours"); flagged.add("in_time"); flagged.add("out_time"); flagged.add("break_minutes");
   }
+  if (verified.in_time && verified.out_time && minutes(verified.out_time) > minutes(verified.in_time)) {
+    const duty = splitDutyHours((minutes(verified.out_time) - minutes(verified.in_time)) / 60);
+    if (verified.normal_hours !== null && verified.normal_hours !== duty.normalHours) flagged.add("normal_hours");
+    if (verified.ot_hours !== null && verified.ot_hours !== duty.otHours) flagged.add("ot_hours");
+    if (verified.reported_total_hours !== null && Math.abs(verified.reported_total_hours - duty.normalHours - duty.otHours) > 0.25) flagged.add("reported_total_hours");
+  }
   return [...flagged];
 }
 
@@ -91,8 +99,8 @@ export function matchingRouterRow(rows: FlatTimeCard[] | null, row: FlatTimeCard
   if (!rows) return null;
   const dated = rows.filter(candidate => candidate.card_index === row.card_index && normalizeDate(candidate.date) === normalizeDate(row.date) && normalizeDate(row.date) !== null);
   if (dated.length === 1) return dated[0] ?? null;
-  const indexed = rows[index];
-  return indexed?.card_index === row.card_index ? indexed : null;
+  // Positional fallback can compare different dates after one reader misses a row.
+  return null;
 }
 export function mergeTargetedResolution(row: FlatTimeCard, fields: ConsensusField[], resolution: unknown): FlatTimeCard {
   if (!resolution || typeof resolution !== "object" || Array.isArray(resolution)) throw new Error("Invalid targeted OCR answer");
@@ -113,7 +121,9 @@ export function toExistingClaimRows(results: ConsensusResult[]): ReadRow[] {
     seen.add(identity);
     const span = row.in_time && row.out_time ? (minutes(row.out_time) - minutes(row.in_time)) / 60 : null;
     const duty = span !== null && span > 0 ? splitDutyHours(span) : null;
-    const needsReview = result.flagged_fields.length > 0 || result.tie_breaker_failed;
+    // Revalidate at the output boundary too, including legacy or cached results.
+    const issues = [...new Set([...result.flagged_fields, ...flaggedFields(row, null)])];
+    const needsReview = issues.length > 0 || result.tie_breaker_failed;
     return {
       cardIndex: row.card_index, date: row.date,
       ...(row.employee_name ? { workerName: row.employee_name } : {}),
@@ -124,7 +134,7 @@ export function toExistingClaimRows(results: ConsensusResult[]): ReadRow[] {
       ...(row.ot_hours !== null ? { otHours: row.ot_hours } : duty ? { otHours: duty.otHours } : {}),
       confidence: needsReview ? Math.min(row.confidence, 0.45) : row.confidence,
       verifiedBy: needsReview ? "conflict" : "gemini-4-carbon",
-      ...(needsReview ? { remarks: `Uncertain OCR: ${result.flagged_fields.join(", ") || "tie-breaker unavailable"} — verify the original card` } : {}),
+      ...(needsReview ? { remarks: `Uncertain OCR: ${issues.join(", ") || "tie-breaker unavailable"} — verify the original card` } : {}),
     };
   });
 }
