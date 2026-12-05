@@ -119,23 +119,40 @@ export async function readCards(files: File[], onProgress: (done: number, total:
   onProgress(0, pages.length);
   const workers: Worker[] = [];
   let i = 0;
+  const retryLater: { page: File; preview: Promise<string>; url?: string; error: string }[] = [];
   // Pages are independent; verification order within each card remains unchanged.
-  const readPage = async (page: File) => {
+  // A busy reader or network blip must not lose a card in large batches: each page gets
+  // a short retry now and one more calm, one-at-a-time pass after the whole batch.
+  const attempt = async (page: File, preview: Promise<string>, url?: string) => {
+    // The source stays available for recovery; the monthly copy uses the card's actual OCR month.
+    const ref = url ?? (await uploadToR2(page, "time-cards")).url;
     try {
-      const previewing = previewUrl(page);
-      // The source stays available for recovery; the monthly copy uses the card's actual OCR month.
-      const up = await uploadToR2(page, "time-cards");
-      const ocr = await extractTimeCardData(up.url, page.name);
+      const ocr = await extractTimeCardData(ref, page.name);
       if (!ocr.ok) throw new Error(ocr.reason);
-      const preview = await previewing;
-      workers.push(...await attachMonthlySources(workersFromRows(ocr.data, preview, page.name), up.url, page.name));
-    } catch (e) { failed.push(`${page.name}: ${e instanceof Error ? e.message : "could not be read"}`); }
-    onProgress(++i, pages.length);
+      workers.push(...await attachMonthlySources(workersFromRows(ocr.data, await preview, page.name), ref, page.name));
+    } catch (e) { throw Object.assign(e instanceof Error ? e : new Error("could not be read"), { ref }); }
+  };
+  const readPage = async (page: File) => {
+    const preview = previewUrl(page);
+    let url: string | undefined;
+    for (let tries = 0; tries < 2; tries++) {
+      try { await attempt(page, preview, url); onProgress(++i, pages.length); return; }
+      catch (e) {
+        url = (e as { ref?: string }).ref ?? url;
+        if (tries === 1) retryLater.push({ page, preview, url, error: e instanceof Error ? e.message : "could not be read" });
+        else await new Promise(r => setTimeout(r, 3000));
+      }
+    }
   };
   const queue = [...pages];
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, queue.length) }, async () => {
     for (let page = queue.shift(); page; page = queue.shift()) await readPage(page);
   }));
+  for (const item of retryLater) {
+    try { await attempt(item.page, item.preview, item.url); }
+    catch (e) { failed.push(`${item.page.name}: ${e instanceof Error ? e.message : item.error}`); }
+    onProgress(++i, pages.length);
+  }
   return finishRead(workers, failed);
 }
 
