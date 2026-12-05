@@ -3,7 +3,7 @@ import { z } from "zod";
 export const HR_BRAIN_MODEL = "hr-brain";
 export const HR_BRAIN_BASE_URL = "https://api.bsmengg.com/v1";
 
-/** Chat Brain is reserved for chat; internal AI Brain tasks use the separate endpoint above. */
+/** Chat Brain handles chat and may support assigned site tasks as AI Brain's helper. */
 export const CHATBOT_BRAIN_BASE_URL = "https://api2.bsmengg.com/v1";
 
 /** Resolve the Chat Brain endpoint without touching internal AI Brain tasks. */

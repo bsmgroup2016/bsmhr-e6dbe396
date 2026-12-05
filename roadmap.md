@@ -3,7 +3,7 @@
 ## Separate Chat Brain from internal AI Brain
 
 - [x] Removed the Live Chat AI Brain control and legacy engine selection; Live Chat uses only the configured chat provider chain.
-- [x] Removed the assistant's direct Brain engine path so AI Brain remains internal-only and Chat Brain remains chat-only; other chat providers and internal AI Brain tasks are unchanged.
+- [x] Removed the assistant's direct AI Brain engine path; Chat Brain may also support other explicitly assigned site tasks as AI Brain's helper, while other chat providers and internal AI Brain tasks remain unchanged.
 - [x] Thirty focused Brain-separation and chat-provider regressions pass; the latest preview build is clean.
 - [ ] Verify a real signed-in Live Chat send/reply. Blocker: no authorized external-account browser session is available.
 
