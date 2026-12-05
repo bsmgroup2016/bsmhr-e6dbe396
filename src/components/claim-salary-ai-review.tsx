@@ -30,7 +30,15 @@ export function ClaimSalaryAiReview({ snapshot }: { snapshot: ReviewSnapshot }) 
       }, AbortSignal.any([signal, AbortSignal.timeout(60_000)]));
       const choice = response.choices?.[0];
       if (choice?.finish_reason === "length") throw new Error("The AI review was incomplete.");
-      return choice?.message?.content ?? "";
+      const sections: string[] = [];
+      if (response.primaryError) sections.push(`### AI Brain unavailable\n${response.primaryError}`);
+      sections.push(`### ${response.provider ?? "AI Brain"}\n${choice?.message?.content ?? ""}`);
+      const second = response.secondOpinion;
+      if (second) {
+        if (second.choices?.[0]?.finish_reason === "length") sections.push("### Chat Brain\nThe second opinion was incomplete; verify it manually.");
+        else sections.push(`### Chat Brain — independent second opinion\n${second.choices?.[0]?.message?.content ?? "No second opinion returned."}`);
+      } else if (response.helperError) sections.push(`### Chat Brain unavailable\n${response.helperError}`);
+      return sections.join("\n\n");
     }),
   });
   if (!allowed || snapshot.records.length === 0) return null;

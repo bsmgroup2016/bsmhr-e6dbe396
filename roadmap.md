@@ -1,5 +1,13 @@
 # Full-section UI/UX and workflow audit
 
+## Chat Brain second opinions for internal AI Brain tasks
+
+- [x] Call the enabled Chat Brain independently alongside AI Brain for non-streaming internal advisory requests; neither Brain joins OCR and AI Brain stays out of chat.
+- [x] Show AI Brain and Chat Brain opinions separately in reusable IPA/payment drafts, claim/salary reviews and Settings tests, including partial failures and actual provider/model; calculations, Excel formats and records are unchanged.
+- [x] Forty-two focused regressions pass, covering dual success, partial failures, bounded requests, existing claim/salary rules and no extra streaming call; preview build is clean.
+- [x] A real fictional non-streaming request preserved partial failure correctly: Chat Brain returned OK/model gemini-4-hydrogen while AI Brain returned a safe HTTP 401 key-rejection diagnostic; no credentials were exposed.
+- [ ] Verify real signed-in two-opinion delivery. Blockers: the current AI Brain key is rejected with HTTP 401 and no authorized external-account browser session is available.
+
 ## Separate Chat Brain from internal AI Brain
 
 - [x] Removed the Live Chat AI Brain control and legacy engine selection; Live Chat uses only the configured chat provider chain.

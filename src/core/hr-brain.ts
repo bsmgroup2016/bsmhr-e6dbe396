@@ -40,6 +40,13 @@ export type HrBrainResponse = {
   model: string;
   choices: { message: { role?: string; content: string | null; tool_calls?: Record<string, unknown>[] }; finish_reason?: string | null }[];
   usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+  /** Actual top-level responder; Chat Brain is identified explicitly after an AI Brain failure. */
+  provider?: "AI Brain" | "Chat Brain";
+  /** Independent Chat Brain answer returned alongside a successful AI Brain answer. */
+  secondOpinion?: HrBrainResponse;
+  /** Safe partial-failure diagnostics; successful answers remain usable. */
+  primaryError?: string;
+  helperError?: string;
 };
 
 export function hrBrainBody(input: unknown) {
