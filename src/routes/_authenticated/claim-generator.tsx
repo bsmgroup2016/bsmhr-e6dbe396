@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Loader2, RotateCcw } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/app-shell";
@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import type { ClaimDetails, Worker } from "@/features/claim-demo/types";
 import { StepUpload } from "@/features/claim-demo/step-upload";
 import { StepReview } from "@/features/claim-demo/step-review";
+import { UnreadPages } from "@/features/claim-demo/unread-pages";
 import { StepClaim } from "@/features/claim-demo/step-claim";
 import { StepExport } from "@/features/claim-demo/step-export";
 import { readCards, recoverCards } from "@/features/claim-demo/pipeline";
@@ -151,16 +152,7 @@ function ClaimGeneratorPage() {
       </div>
 
       <div className="rounded-[10px] border bg-card p-4 md:p-5">
-        {step > 0 && failed.length > 0 && (
-          <div role="alert" className="mb-4 space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
-            <div className="flex items-center gap-2 font-medium text-destructive"><AlertTriangle className="h-5 w-5 shrink-0" />Incomplete scan — {workers.length} card(s) read, {failed.length} page(s) unread</div>
-            <ul className="space-y-1 break-words text-sm text-destructive">{failed.map((message, index) => <li key={index}>{message}</li>)}</ul>
-            <Button variant="outline" disabled={progress !== null} onClick={() => void retryMissing()}>
-              {progress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
-              {progress ? `Recovering pages ${progress.done} / ${progress.total}` : "Retry unread pages"}
-            </Button>
-          </div>
-        )}
+        {step > 0 && <UnreadPages failed={failed} readCount={workers.length} progress={progress} onRetry={() => void retryMissing()} />}
         {step === 0 && <StepUpload files={files} setFiles={setFiles} details={details} setDetails={setDetails} progress={progress} failed={failed} onRead={() => void read()} />}
         {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onBack={() => setStep(0)} onNext={() => go(2)} />}
         {step === 2 && <StepClaim workers={workers} details={details} year={y} month={m} onBack={() => setStep(1)} onNext={() => go(3)} />}

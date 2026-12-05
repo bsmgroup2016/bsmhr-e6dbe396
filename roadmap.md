@@ -4,7 +4,10 @@
 
 - [x] Correct retries that reused terminal failed jobs; retain unread-page errors and offer recovery alongside successful review cards without replacing edits.
 - [x] 17 focused tests pass for page retention, terminal-failure retries and non-replay recovery; preview diagnostics report build OK.
-- [ ] Verify the owner's four-card OCR result. Blocker: original PDF and an authorized external-app session are needed; screenshots alone cannot identify the missing page's failure.
+- [x] Read back the four December 5 source PDFs and completed OCR jobs from R2 without reupload or inference: Rakibul, Zahid, Rosul and Farazi Emon (PC-222); the fourth job finished at 03:41:37 UTC after the other three. Its scan shows days 1–15 crossed out and 16–31 populated, matching 15 returned working dates.
+- [x] Controlled actual Review + UnreadPages rendering at 1206px and 390px shows three successful cards, the named fourth-page failure, and a disabled recovery button while retrying; no browser errors. 17 regression tests pass; preview build OK.
+- [x] Rule audit: every uploaded page must return a review card or a named failure. Read fresh-upload/final-retry and reopen-recovery pipeline, Upload/Review/Claim/Export route rendering, authenticated OCR GET/POST, R2 job creation/completion and reference/polling recovery. All retain errors or return explicit failed status; no database OCR function exists on these paths. No settled records, providers or permissions changed.
+- [ ] Verify the owner's signed-in review receives the fourth result. Blocker: no authorized external-app browser session; R2 confirms completion but not delivery to that browser.
 
 ## Remove Mapbox
 
