@@ -7,7 +7,7 @@ import { storedObjectKey, claimMonth, singleCardMonth } from "@/core/monthly-cla
 import { ensureMonthlyScan, saveMonthlyWorkbook } from "@/lib/monthly-claim-files";
 import { checkClaimWorkbook } from "@/lib/claim-sheet-check";
 import { extractTimeCardData, pendingTimeCardJobs, type TimeCardExtractRow } from "@/lib/ocr";
-import { buildClaimSheetFromCard, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
+import { buildClaimSheetFromCard, deleteClaimSheet, getClaimSheets, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
 import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
 
@@ -205,9 +205,23 @@ export async function saveToRecords(workers: Worker[], month: string, site: stri
   const file = await saveMonthlyWorkbook(await claimWorkbookBlob(workbook ?? await buildWorkbook(workers, month, site, client)), month, "claim-sheets", `CLAIM SHEET - ${month} - ${site || "PROJECT"}.xlsx`);
 
   // 1. Save new generated claims first (await save so we don't delete on failure)
-  await saveGeneratedClaims(list.map(({ id, ...c }) => ({ ...c, sourceCardId: id, snapshot: c.snapshot.map(row => ({ ...row, claimFileKey: file.key, ...(scans.has(id) ? { scanFileKey: scans.get(id) } : {}) })) })));
+  const saved = await saveGeneratedClaims(list.map(({ id, ...c }) => ({ ...c, sourceCardId: id, snapshot: c.snapshot.map(row => ({ ...row, claimFileKey: file.key, ...(scans.has(id) ? { scanFileKey: scans.get(id) } : {}) })) })));
 
-  // Other projects and batches for this worker must remain available to the month roll-up.
+  // 2. A re-scan replaces the same worker's earlier claim for the same month and project/site.
+  // Other projects for this worker must remain available to the month roll-up.
+  const codeOf = (snap: { employeeCode?: string; workerName?: string }[]) =>
+    (snap.find((r) => r.employeeCode)?.employeeCode || snap.find((r) => r.workerName)?.workerName || "").trim().toUpperCase();
+  const placeOf = (snap: { projectId?: string; siteId?: string; site?: string; projectName?: string }[]) => {
+    const r = snap.find((x) => x.projectId || x.siteId || x.site || x.projectName);
+    return (r?.projectId || r?.siteId || r?.site || r?.projectName || "").trim().toUpperCase();
+  };
+  const keys = new Set(list.map((d) => `${codeOf(d.snapshot)}|${placeOf(d.snapshot)}`).filter((k) => !k.startsWith("|")));
+  const savedIds = new Set(saved.map((c) => c.id));
+  for (const old of getClaimSheets()) {
+    const code = codeOf(old.snapshot);
+    // A blank code must never match: it would delete unrelated claims.
+    if (code && old.periodStart.startsWith(month) && !savedIds.has(old.id) && keys.has(`${code}|${placeOf(old.snapshot)}`)) deleteClaimSheet(old.id);
+  }
 
   // 3. Sync confirmed daily hours into Attendance table
   const cards = workers.map((w) => toTimeCard(w, month, site));
