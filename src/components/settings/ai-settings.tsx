@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { HrBrainTest } from "@/components/settings/hr-brain-test";
 import { integrationPresetModel, isAllowedOcrUrl } from "@/core/ocr-models";
 
-type Category = "ocr" | "chatbot" | "excel_ai";
+type Category = "ocr" | "chatbot" | "excel_ai" | "ai_brain";
 type Item = {
   id: string; category: Category; label: string; url: string; model: string;
   priority: number; enabled: boolean; updatedAt: string; keySource: "custom" | "secure" | "none";
@@ -249,7 +249,7 @@ function Section({ category, title, description, icon: Icon, items, onChanged }:
   category: Category; title: string; description: string; icon: typeof Bot; items: Item[]; onChanged: () => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const list = items.filter((i) => i.category === category && (category !== "ocr" || isAllowedOcrUrl(i.url))).sort((a, b) => a.priority - b.priority);
+  const list = items.filter((i) => i.category === category && (category !== "ocr" || (isAllowedOcrUrl(i.url) && i.label !== "AI Brain"))).sort((a, b) => a.priority - b.priority);
   return (
     <div className="rounded-xl border bg-card p-5 shadow-sm">
       <div className="mb-1 flex items-center gap-2"><Icon className="h-5 w-5 text-primary" /><h2 className="text-lg font-semibold">{title}</h2></div>
@@ -289,7 +289,7 @@ export function ApiIntegrationSettings() {
   if (isLoading) return <div className="p-8 text-center text-sm text-muted-foreground">Loading APIs…</div>;
   if (error) return <div className="rounded-xl border bg-card p-5 text-sm text-destructive">{(error as Error).message}</div>;
   const items = data?.items ?? [];
-  const brain = items.find((item) => item.category === "ocr" && item.label === "AI Brain");
+  const brain = items.find((item) => item.category === "ai_brain" || (item.category === "ocr" && item.label === "AI Brain"));
 
   return (
     <div className="space-y-4">
@@ -301,7 +301,7 @@ export function ApiIntegrationSettings() {
         description="Saved for later use. Keep it turned off until you decide where Claude should be used." />
       <HrBrainTest {...(brain ? { onEdit: () => setBrainEditing((value) => !value) } : {})} />
       {brainEditing && brain && <EditForm
-        category="ocr"
+        category="ai_brain"
         initial={brain}
         canClearKey={brain.keySource === "custom"}
         onCancel={() => { if (!brainSaving) setBrainEditing(false); }}

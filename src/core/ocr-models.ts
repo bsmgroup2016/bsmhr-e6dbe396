@@ -13,7 +13,7 @@ export function isAllowedOcrUrl(value: string): boolean {
   }
 }
 
-export function integrationPresetModel(category: "ocr" | "chatbot" | "excel_ai", provider: string, previous: string): string {
+export function integrationPresetModel(category: "ocr" | "chatbot" | "excel_ai" | "ai_brain", provider: string, previous: string): string {
   if (category !== "ocr") return previous;
   if (provider === "Gemini") return OCR_MODELS.Gemini;
   if (provider === "OpenAI") return OCR_MODELS.OpenAI;

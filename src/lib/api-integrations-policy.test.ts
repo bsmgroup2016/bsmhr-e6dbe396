@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { integrationMutationError, type IntegrationRow } from "./api-integrations.server";
+import { integrationMutationError, isAiBrainRow, isRemovedOcrProvider, type IntegrationRow } from "./api-integrations.server";
 
 const row: IntegrationRow = {
   id: "00000000-0000-4000-8000-000000000001", category: "ocr", label: "Google Gemini",
@@ -26,5 +26,11 @@ describe("two-provider OCR mutation policy", () => {
   test("official OCR URL and model edits remain allowed", () => {
     expect(integrationMutationError({ action: "update", id: row.id, url: "https://api.openai.com/v1/chat/completions" }, [row])).toBeNull();
     expect(integrationMutationError({ action: "update", id: row.id }, [row])).toBeNull();
+  });
+  test("AI Brain is never an OCR reader, in its own category or a legacy OCR-labelled row", () => {
+    const legacy = { ...row, label: "AI Brain", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", env_key: "HR_BRAIN_API_KEY" };
+    expect(isRemovedOcrProvider(legacy)).toBe(true);
+    expect(isAiBrainRow({ ...row, category: "ai_brain", label: "AI Brain" })).toBe(true);
+    expect(isAiBrainRow(row)).toBe(false);
   });
 });

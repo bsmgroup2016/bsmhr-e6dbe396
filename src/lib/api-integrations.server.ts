@@ -2,7 +2,11 @@ import { getSupabaseConfig } from "@/lib/supabase-config";
 import { isAllowedOcrUrl } from "@/core/ocr-models";
 /** Server-only: editable API integrations (OCR + chatbot) stored in the database. */
 
-export type Category = "ocr" | "chatbot" | "excel_ai";
+export type Category = "ocr" | "chatbot" | "excel_ai" | "ai_brain";
+/** AI Brain has its own category; the legacy "ocr" row shape is recognised only to find it, never to run OCR. */
+export function isAiBrainRow(r: Pick<IntegrationRow, "category" | "label" | "env_key">): boolean {
+  return r.category === "ai_brain" || (r.category === "ocr" && (r.label === "AI Brain" || r.env_key === "HR_BRAIN_API_KEY"));
+}
 export interface IntegrationRow {
   id: string;
   category: Category;
@@ -69,14 +73,14 @@ function isAnthropicUrl(url: string): boolean {
 
 /** Deleted OCR readers must not run even if an old enabled row remains cached. */
 export function isRemovedOcrProvider(r: Pick<IntegrationRow, "category" | "label" | "model" | "url">): boolean {
-  return r.category === "ocr" && (isAnthropicUrl(r.url) || /claude|anthropic/i.test(`${r.label} ${r.model}`));
+  return r.category === "ocr" && (isAiBrainRow({ ...r, env_key: null }) || isAnthropicUrl(r.url) || /claude|anthropic/i.test(`${r.label} ${r.model}`));
 }
 
 export function integrationMutationError(d: { action: string; category?: Category; id?: string; url?: string }, rows: IntegrationRow[]): string | null {
   if (d.action === "create" && d.category === "ocr") return "OCR is limited to the existing Google Gemini and OpenAI integrations; no other OCR API can be added.";
   if (d.action === "update" && d.url) {
     const row = rows.find(r => r.id === d.id);
-    const separateBrain = row?.label === "AI Brain" || row?.env_key === "HR_BRAIN_API_KEY";
+    const separateBrain = !!row && isAiBrainRow(row);
     if (row?.category === "ocr" && !separateBrain && !isAllowedOcrUrl(d.url)) return "OCR integrations must use the official Google Gemini or OpenAI API URL.";
   }
   return null;
