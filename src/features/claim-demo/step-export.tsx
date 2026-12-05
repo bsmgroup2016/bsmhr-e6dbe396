@@ -23,7 +23,7 @@ export function StepExport({ workers, details, onBack, onRestart }: { workers: W
   const [y, m] = month.split("-").map(Number);
   const days = workers[0]?.days.length ?? 0;
   const mism = workers.reduce((s, w) => s + mismatchCount(w), 0);
-  const unsure = workers.reduce((s, w) => s + w.flags.length + (w.monthIssue && !w.monthConfirmed ? 1 : 0) + w.days.filter(d => d.ocrIssue && !d.reviewConfirmed).length, 0);
+  const unsure = workers.reduce((s, w) => s + w.flags.length + (w.monthIssue ? 1 : 0) + w.days.filter(d => d.ocrIssue && !d.reviewConfirmed).length, 0);
   const sundays = Array.from({ length: days }, (_, i) => i + 1).filter((d) => isSunday(y, m, d));
   const offs = [...new Set(workers.flatMap((w) => w.days.filter((d) => d.status === "off").map((d) => d.day)))];
   const checks: [boolean, string][] = [

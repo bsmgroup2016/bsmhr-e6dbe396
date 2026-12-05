@@ -24,44 +24,44 @@ export function claimMonthFromFileName(fileName: string): string | null {
   return numeric ? `${numeric[1]}-${numeric[2]}` : null;
 }
 
-export interface ClaimYearCandidate {
+export interface ClaimMonthCandidate {
   month?: string;
   fileName: string;
   monthIssue?: string;
-  monthConfirmed?: boolean;
 }
 
-/**
- * Repair only an isolated wrong YEAR when the filename or at least two other
- * cards support the same calendar month/year. Real month differences remain
- * mixed-month errors. Every correction requires original-card confirmation.
- */
-export function reconcileClaimYears<T extends ClaimYearCandidate>(workers: T[]): Array<T & Pick<ClaimYearCandidate, "monthIssue" | "monthConfirmed">> {
+/** Keep the OCR reading intact; supporting disagreements only flag manual month editing. */
+export function flagUncertainClaimMonths<T extends ClaimMonthCandidate>(workers: T[]): Array<T & Pick<ClaimMonthCandidate, "monthIssue">> {
   const counts = new Map<string, number>();
   for (const worker of workers) if (worker.month) counts.set(worker.month, (counts.get(worker.month) ?? 0) + 1);
   for (const worker of workers) {
     const original = worker.month;
     if (!original) continue;
     const fileMonth = claimMonthFromFileName(worker.fileName);
-    let correction: string | undefined;
-    let evidence = "The filename";
+    let indicated: string | undefined;
+    let evidence = "the filename";
     if (fileMonth && fileMonth.slice(5) === original.slice(5) && fileMonth !== original) {
-      correction = fileMonth;
+      indicated = fileMonth;
     } else {
       const supported = [...counts.entries()].filter(([month, count]) =>
         month !== original && month.slice(5) === original.slice(5) && count >= 2,
       );
       if (supported.length === 1) {
-        correction = supported[0]?.[0];
-        evidence = "The other cards in this batch";
+        indicated = supported[0]?.[0];
+        evidence = "the other cards in this batch";
       }
     }
-    if (!correction) continue;
-    worker.month = correction;
-    worker.monthIssue = `OCR read ${original}; ${evidence.toLowerCase()} indicates ${correction}. Verify the year on the original card before generating the claim sheet.`;
-    worker.monthConfirmed = false;
+    if (!indicated) continue;
+    worker.monthIssue = `OCR read ${original}; ${evidence} indicates ${indicated}. Check the original and edit Claim Month on the claim sheet if needed.`;
   }
-  return workers as Array<T & Pick<ClaimYearCandidate, "monthIssue" | "monthConfirmed">>;
+  return workers as Array<T & Pick<ClaimMonthCandidate, "monthIssue">>;
+}
+
+/** Preserve the first OCR reading for a same-calendar-month batch; true mixed months stay separate. */
+export function claimBatchMonth(months: string[]): string {
+  months.forEach(claimMonth);
+  if (new Set(months.map(month => month.slice(5))).size > 1) return singleCardMonth(months);
+  return months[0] ?? "";
 }
 
 /** Scans keep their existing bucket prefix; all generated documents stay in main. */

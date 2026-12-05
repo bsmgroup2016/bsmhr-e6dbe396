@@ -16,9 +16,11 @@ export function rowMatches(d: DayEntry): boolean {
 }
 export const mismatchCount = (w: Worker) => w.days.filter((d) => !rowMatches(d)).length;
 export const needsDayReview = (d: DayEntry) => d.status === "work" && (!rowMatches(d) || !!d.ocrIssue) && !d.reviewConfirmed;
-export const problemCount = (w: Worker) => w.days.filter(needsDayReview).length + w.flags.length + (w.monthIssue && !w.monthConfirmed ? 1 : 0);
+export const problemCount = (w: Worker) => w.days.filter(needsDayReview).length + w.flags.length + (w.monthIssue ? 1 : 0);
+export function assertClaimMonthResolved(workers: Worker[]) {
+  if (workers.some(w => w.monthIssue)) throw new Error("Edit the red Claim Month field on the claim sheet before generating, saving or downloading");
+}
 export function assertReviewedHours(workers: Worker[]) {
-  if (workers.some(w => w.monthIssue && !w.monthConfirmed)) throw new Error("Confirm each corrected claim year against the original card before generating the claim sheet");
   if (workers.some(w => w.days.some(needsDayReview))) throw new Error("Verify each flagged date against the original card before generating the claim sheet");
   if (workers.some(w => w.days.some(d => d.status === "work" && [d.g, d.ot].some(h => h === null || !Number.isFinite(h) || h < 0 || h > 24)))) throw new Error("Enter valid normal and OT hours for every worked date");
   if (workers.some(w => w.days.some(d => d.status === "work" && (d.g ?? 0) + (d.ot ?? 0) <= 0))) throw new Error("A worked date cannot have zero hours; verify the original before generating");

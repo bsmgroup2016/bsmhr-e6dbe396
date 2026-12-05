@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rowMatches, problemCount, assertReviewedHours } from "./helpers";
+import { rowMatches, problemCount, assertClaimMonthResolved, assertReviewedHours } from "./helpers";
 import type { DayEntry, Worker } from "./types";
 
 const day: DayEntry = { day: 16, status: "work", inTime: "07:00", outTime: "20:00", g: 8, ot: 4 };
@@ -22,10 +22,12 @@ test("OCR evidence remains a problem even if arithmetic happens to match", () =>
   expect(() => assertReviewedHours([{ ...worker, days: [{ ...day, g: -1, reviewConfirmed: true }] }])).toThrow("valid normal and OT hours");
   expect(() => assertReviewedHours([{ ...worker, days: [{ ...day, g: 0, ot: 0, reviewConfirmed: true }] }])).toThrow("cannot have zero hours");
 });
-test("a corrected OCR year requires one original-card confirmation", () => {
-  const worker: Worker = { id: "fixture", name: "Fixture", code: "PC-121", category: "", address: "", flags: [], days: [day], site: "", preview: "", isPdf: false, fileName: "CARDS_NOV_2026-page-1.pdf", month: "2026-11", monthIssue: "OCR year corrected" };
+test("month confusion stays editable for preview and blocks generation until manually edited", () => {
+  const worker: Worker = { id: "fixture", name: "Fixture", code: "PC-121", category: "", address: "", flags: [], days: [day], site: "", preview: "", isPdf: false, fileName: "CARDS_NOV_2026-page-1.pdf", month: "2011-11", monthIssue: "OCR read 2011-11; filename indicates 2026-11" };
   expect(problemCount(worker)).toBe(1);
-  expect(() => assertReviewedHours([worker])).toThrow("Confirm each corrected claim year");
-  expect(problemCount({ ...worker, monthConfirmed: true })).toBe(0);
-  expect(() => assertReviewedHours([{ ...worker, monthConfirmed: true }])).not.toThrow();
+  expect(() => assertReviewedHours([worker])).not.toThrow();
+  expect(() => assertClaimMonthResolved([worker])).toThrow("Edit the red Claim Month field");
+  const edited = { ...worker, month: "2026-11", monthIssue: undefined };
+  expect(problemCount(edited)).toBe(0);
+  expect(() => assertClaimMonthResolved([edited])).not.toThrow();
 });

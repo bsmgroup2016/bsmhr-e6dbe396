@@ -3,14 +3,14 @@ import { groupTimeCardRows, splitTimeCardFile } from "@/core/time-card-batch";
 import { countedCardHours } from "@/core/time-card-settlement";
 import { matchCardWorker, uniqueCardMatch } from "@/core/time-card-matching";
 import { uploadToR2, fetchR2Blob } from "@/lib/r2";
-import { storedObjectKey, claimMonth, singleCardMonth, reconcileClaimYears } from "@/core/monthly-claim-storage";
+import { storedObjectKey, claimMonth, singleCardMonth, claimBatchMonth, flagUncertainClaimMonths } from "@/core/monthly-claim-storage";
 import { ensureMonthlyScan, saveMonthlyWorkbook } from "@/lib/monthly-claim-files";
 import { checkClaimWorkbook } from "@/lib/claim-sheet-check";
 import { extractTimeCardData, pendingTimeCardJobs, type TimeCardExtractRow } from "@/lib/ocr";
 import { buildClaimSheetFromCard, deleteClaimSheet, getClaimSheets, getClients, getCompanies, getCurrentCompany, getEmployees, getProjects, getSites, saveGeneratedClaims, upsertAttendance } from "@/lib/store";
 import type { TimeCard, TimeCardEntry } from "@/lib/types";
 import type { DayEntry, FieldFlag, Worker } from "./types";
-import { assertReviewedHours } from "./helpers";
+import { assertClaimMonthResolved, assertReviewedHours } from "./helpers";
 
 const tidyCode = (code: string) => { const m = /^\s*([A-Za-z](?:[\s.]*[A-Za-z])?)[\s.\-]*(\d+)\s*$/.exec(code); return m ? `${m[1].replace(/[\s.]/g, "").toUpperCase()}-${m[2]}` : code.trim(); };
 const split = (gw: number, ot: number) => (ot === 0 && gw > 8 ? { g: 8, ot: gw - 8 } : { g: gw, ot });
@@ -85,7 +85,7 @@ async function attachMonthlySources(workers: Worker[], ref: string, fileName: st
 }
 function finishRead(workers: Worker[], failed: string[]): ReadResult {
   const months = workers.map(w => (w as Worker & { month?: string }).month).filter((v): v is string => !!v);
-  const month = singleCardMonth(months);
+  const month = workers.find(worker => worker.monthIssue)?.month ?? claimBatchMonth(months);
   const sites = workers.map(w => w.site.trim()).filter(Boolean);
   const most = (xs: string[]) => [...xs].sort((a, b) => xs.filter(x => x === b).length - xs.filter(x => x === a).length)[0] ?? "";
   const site = most(sites);
@@ -95,9 +95,9 @@ function finishRead(workers: Worker[], failed: string[]): ReadResult {
 
 type PendingWorker = { worker: Worker; ref: string; fileName: string };
 
-/** Reconcile supporting year evidence before choosing monthly folders and stable card ids. */
+/** Flag supporting month/year disagreements before choosing monthly folders and stable card ids. */
 async function completeRead(pending: PendingWorker[], failed: string[]): Promise<ReadResult> {
-  const workers = reconcileClaimYears(pending.map(item => item.worker));
+  const workers = flagUncertainClaimMonths(pending.map(item => item.worker));
   const groups = new Map<string, PendingWorker[]>();
   for (const item of pending) {
     const key = `${item.ref}\n${item.fileName}`;
@@ -189,8 +189,9 @@ function toTimeCard(w: Worker, month: string, site: string): TimeCard {
   return { id: w.id, employeeId: matchCardWorker(employees, { workerName: w.name, employeeCode: w.code }), periodStart: `${month}-01`, periodEnd: `${month}-${daysInMonth(month)}`, fileName: w.fileName, status: "Draft", entries };
 }
 
-function drafts(workers: Worker[], month: string, site: string) {
+function drafts(workers: Worker[], month: string, site: string, allowMonthIssue = false) {
   assertReviewedHours(workers);
+  if (!allowMonthIssue) assertClaimMonthResolved(workers);
   const employees = getEmployees();
   const companyId = getCurrentCompany();
   return workers.map((w) => toTimeCard(w, month, site)).map((card) => {
@@ -201,8 +202,8 @@ function drafts(workers: Worker[], month: string, site: string) {
 }
 
 /** Fills the user's saved blank template (Template manager) only; never builds its own layout. */
-export async function buildWorkbook(workers: Worker[], month: string, site: string, client = "") {
-  const list = drafts(workers, month, site);
+export async function buildWorkbook(workers: Worker[], month: string, site: string, client = "", allowMonthIssue = false) {
+  const list = drafts(workers, month, site, allowMonthIssue);
   if (!list.length) throw new Error("No worked hours to claim");
   return createClaimWorkbook(list as never, getEmployees(), getCompanies(), month, { projects: getProjects(), sites: getSites(), clients: getClients(), clientName: client });
 }

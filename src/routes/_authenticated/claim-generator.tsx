@@ -67,7 +67,10 @@ function ClaimGeneratorPage() {
   const edit = (wid: string, day: number, key: "g" | "ot", v: number | null) =>
     setWorkers((ws) => ws.map((w) => (w.id !== wid ? w : { ...w, days: w.days.map((d) => (d.day === day ? { ...d, [key]: v, reviewConfirmed: false } : d)) })));
   const confirm = (wid: string, day: number, checked: boolean) => setWorkers(ws => ws.map(w => w.id !== wid ? w : { ...w, days: w.days.map(d => d.day === day ? { ...d, reviewConfirmed: checked } : d) }));
-  const confirmMonth = (wid: string, checked: boolean) => setWorkers(ws => ws.map(w => w.id === wid ? { ...w, monthConfirmed: checked } : w));
+  const editMonth = (month: string) => {
+    setDetails(current => ({ ...current, month }));
+    setWorkers(current => current.map(worker => ({ ...worker, month, monthIssue: undefined })));
+  };
 
   async function read() {
     if (reading.current || !files.length) return;
@@ -175,8 +178,8 @@ function ClaimGeneratorPage() {
         )}
         {step > 0 && <UnreadPages failed={failed} readCount={workers.length} progress={progress} onRetry={() => void retryMissing()} />}
         {step === 0 && <StepUpload files={files} setFiles={setFiles} details={details} setDetails={setDetails} progress={progress} failed={failed} onRead={() => void read()} />}
-        {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onConfirm={confirm} onMonthConfirm={confirmMonth} onBack={() => setStep(0)} onNext={() => go(2)} />}
-        {step === 2 && <StepClaim workers={workers} details={details} year={y} month={m} onBack={() => setStep(1)} onNext={() => go(3)} />}
+        {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onConfirm={confirm} onBack={() => setStep(0)} onNext={() => go(2)} />}
+        {step === 2 && <StepClaim workers={workers} details={details} year={y} month={m} onMonthChange={editMonth} onBack={() => setStep(1)} onNext={() => go(3)} />}
         {step === 3 && <StepExport workers={workers} details={details} onBack={() => setStep(2)} onRestart={restart} />}
       </div>
     </div>
