@@ -112,7 +112,16 @@ export async function verifyTimeCardConsensus(dataUrl: string, deps: ConsensusDe
     } catch { initial = null; }
   }
   // Mandatory official Gemini verification: no alternative model/provider silently substitutes.
-  const google = await post(deps, "Gemini", `https://generativelanguage.googleapis.com/v1beta/models/${CARBON_MODEL}:generateContent`, { "x-goog-api-key": deps.geminiKey }, buildGeminiRequest(dataUrl, initial), 240_000);
+  // High-effort reading can exceed the request window on dense cards; the same model then re-reads with low thinking.
+  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${CARBON_MODEL}:generateContent`;
+  let google: unknown;
+  try { google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, buildGeminiRequest(dataUrl, initial), 120_000); }
+  catch (error) {
+    if (error instanceof ConsensusProviderError && [401, 403, 404].includes(error.status ?? 0)) throw error;
+    const quick = buildGeminiRequest(dataUrl, initial);
+    quick.generationConfig.thinkingConfig.thinkingLevel = "LOW";
+    google = await post(deps, "Gemini", geminiUrl, { "x-goog-api-key": deps.geminiKey }, quick, 150_000);
+  }
   const response = google as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] };
   const text = response.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text ?? "").join("") ?? "";
   let verified: FlatTimeCard[];
