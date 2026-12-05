@@ -32,6 +32,15 @@ describe("AI Brain and Chat Brain separation", () => {
     expect(readFileSync("src/lib/hr-brain.server.ts", "utf8")).toContain("HR_BRAIN_BASE_URL");
     expect(readFileSync("src/lib/ocr.server.ts", "utf8")).not.toContain("HR_BRAIN_BASE_URL");
   });
+  test("AI Brain never calls Chat Brain as a helper, second opinion or fallback", () => {
+    const server = readFileSync("src/lib/hr-brain.server.ts", "utf8");
+    const route = readFileSync("src/routes/api/public/hr-brain.ts", "utf8");
+    expect(server).not.toContain("Chat Brain");
+    expect(server).not.toContain("secondOpinion");
+    expect(route).not.toContain("chatbotBrainBaseUrl");
+    expect(route).not.toContain("CHAT_BRAIN_API_KEY");
+    expect(route).not.toContain("HR_BRAIN_CHATBOT_API_KEY");
+  });
 });
 
 describe("AI Brain request contract", () => {
@@ -165,75 +174,5 @@ describe("AI Brain authenticated forwarding", () => {
     expect((await handleHrBrain(new Request("https://hrbsm.xyz/api/public/hr-brain", {
       method: "OPTIONS", headers: { Origin: "https://untrusted.example" },
     }), s.deps)).status).toBe(403);
-  });
-
-  const helper = { apiKey: "fixture-helper-credential", baseUrl: "https://api2.bsmengg.com/v1", model: "chat-brain" };
-  const completion = (model: string, content: string) => Response.json({ model, choices: [{ message: { content } }] });
-
-  test("returns independent AI Brain and Chat Brain opinions from two bounded requests", async () => {
-    const s = setup();
-    const calls: { url: string; model: string }[] = [];
-    s.deps.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
-      const target = String(url);
-      const model = JSON.parse(String(init?.body)).model;
-      calls.push({ url: target, model });
-      return target.includes("api2.") ? completion("chat-brain-upstream", "Second opinion") : completion("brain-upstream", "Primary opinion");
-    }) as typeof fetch;
-    const response = await handleHrBrain(request(), { ...s.deps, helper: () => helper });
-    expect(response.status).toBe(200);
-    const result = await response.json();
-    expect(result.provider).toBe("AI Brain");
-    expect(result.choices[0].message.content).toBe("Primary opinion");
-    expect(result.secondOpinion.provider).toBe("Chat Brain");
-    expect(result.secondOpinion.choices[0].message.content).toBe("Second opinion");
-    expect(calls.map(call => call.url)).toEqual([
-      "https://api.bsmengg.com/v1/chat/completions",
-      "https://api2.bsmengg.com/v1/chat/completions",
-    ]);
-    expect(calls.map(call => call.model)).toEqual(["hr-brain", "chat-brain"]);
-  });
-
-  test("keeps a successful AI Brain answer visible when Chat Brain fails", async () => {
-    const s = setup();
-    s.deps.fetch = (async (url: string | URL | Request) => String(url).includes("api2.")
-      ? new Response("quota", { status: 429 }) : completion("brain-upstream", "Primary opinion")) as typeof fetch;
-    const response = await handleHrBrain(request(), { ...s.deps, helper: () => helper });
-    expect(response.status).toBe(200);
-    const result = await response.json();
-    expect(result.provider).toBe("AI Brain");
-    expect(result.helperError).toContain("429");
-  });
-
-  test("keeps Chat Brain's separate answer visible when AI Brain fails", async () => {
-    const s = setup();
-    s.deps.fetch = (async (url: string | URL | Request) => String(url).includes("api2.")
-      ? completion("chat-brain-upstream", "Second opinion") : new Response("busy", { status: 503 })) as typeof fetch;
-    const response = await handleHrBrain(request(), { ...s.deps, helper: () => helper });
-    expect(response.status).toBe(200);
-    const result = await response.json();
-    expect(result.provider).toBe("Chat Brain");
-    expect(result.choices[0].message.content).toBe("Second opinion");
-    expect(result.primaryError).toContain("503");
-  });
-
-  test("reports both failures without reflecting either credential", async () => {
-    const s = setup();
-    s.deps.fetch = (async (_url: string | URL | Request, _init?: RequestInit) => new Response("fixture-only-credential fixture-helper-credential", { status: 401 })) as typeof fetch;
-    const response = await handleHrBrain(request(), { ...s.deps, helper: () => helper });
-    expect(response.status).toBe(502);
-    const text = await response.text();
-    expect(text).toContain("AI Brain and Chat Brain");
-    expect(text).not.toContain("fixture-only-credential");
-    expect(text).not.toContain("fixture-helper-credential");
-  });
-
-  test("streaming never resolves or calls the second-opinion provider", async () => {
-    const bytes = 'data: {"choices":[{"delta":{"content":"OK"}}]}\n\ndata: [DONE]\n\n';
-    const s = setup({ upstream: new Response(bytes, { headers: { "Content-Type": "text/event-stream" } }) });
-    let helperReads = 0;
-    const response = await handleHrBrain(request(true), { ...s.deps, helper: () => { helperReads++; return helper; } });
-    expect(response.status).toBe(200);
-    expect(response.headers.get("X-AI-Provider")).toBe("AI Brain");
-    expect(helperReads).toBe(0);
   });
 });

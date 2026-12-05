@@ -3,7 +3,7 @@ import { z } from "zod";
 export const HR_BRAIN_MODEL = "hr-brain";
 export const HR_BRAIN_BASE_URL = "https://api.bsmengg.com/v1";
 
-/** Chat Brain handles chat and may support assigned site tasks as AI Brain's helper. */
+/** Chat Brain is reserved for chat; internal AI Brain tasks use the separate endpoint above. */
 export const CHATBOT_BRAIN_BASE_URL = "https://api2.bsmengg.com/v1";
 
 /** Resolve the Chat Brain endpoint without touching internal AI Brain tasks. */
@@ -40,13 +40,6 @@ export type HrBrainResponse = {
   model: string;
   choices: { message: { role?: string; content: string | null; tool_calls?: Record<string, unknown>[] }; finish_reason?: string | null }[];
   usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
-  /** Actual top-level responder; Chat Brain is identified explicitly after an AI Brain failure. */
-  provider?: "AI Brain" | "Chat Brain";
-  /** Independent Chat Brain answer returned alongside a successful AI Brain answer. */
-  secondOpinion?: HrBrainResponse;
-  /** Safe partial-failure diagnostics; successful answers remain usable. */
-  primaryError?: string;
-  helperError?: string;
 };
 
 export function hrBrainBody(input: unknown) {
