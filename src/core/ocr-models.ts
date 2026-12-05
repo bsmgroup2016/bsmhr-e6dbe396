@@ -4,6 +4,15 @@ export const OCR_MODELS = {
   OpenAI: "gpt-6.2-sol",
 } as const;
 
+export function isAllowedOcrUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === "generativelanguage.googleapis.com" || host === "api.openai.com";
+  } catch {
+    return false;
+  }
+}
+
 export function integrationPresetModel(category: "ocr" | "chatbot" | "excel_ai", provider: string, previous: string): string {
   if (category !== "ocr") return previous;
   if (provider === "Gemini") return OCR_MODELS.Gemini;

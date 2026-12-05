@@ -1,5 +1,10 @@
 # Full-section UI/UX and workflow audit
 
+## Lock OCR to Gemini and OpenAI
+
+- [x] Removed OCR Add API, hid non-official OCR rows, and rejected new/non-official OCR integrations server-side.
+- [x] Restricted every OCR resolver to direct Gemini/OpenAI while preserving separate AI Brain chat/advisory editing; focused regressions pass and preview build is clean. Signed-in Settings interaction remains unverified.
+
 ## Simplify Timecard OCR providers
 
 - [x] Remove 9Router/AI Brain from Timecard OCR only; keep other OCR and chatbot integrations unchanged.

@@ -1,4 +1,5 @@
 import { getSupabaseConfig } from "@/lib/supabase-config";
+import { isAllowedOcrUrl } from "@/core/ocr-models";
 /** Server-only: editable API integrations (OCR + chatbot) stored in the database. */
 
 export type Category = "ocr" | "chatbot" | "excel_ai";
@@ -71,6 +72,16 @@ export function isRemovedOcrProvider(r: Pick<IntegrationRow, "category" | "label
   return r.category === "ocr" && (isAnthropicUrl(r.url) || /claude|anthropic/i.test(`${r.label} ${r.model}`));
 }
 
+export function integrationMutationError(d: { action: string; category?: Category; id?: string; url?: string }, rows: IntegrationRow[]): string | null {
+  if (d.action === "create" && d.category === "ocr") return "OCR is limited to the existing Google Gemini and OpenAI integrations; no other OCR API can be added.";
+  if (d.action === "update" && d.url) {
+    const row = rows.find(r => r.id === d.id);
+    const separateBrain = row?.label === "AI Brain" || row?.env_key === "HR_BRAIN_API_KEY";
+    if (row?.category === "ocr" && !separateBrain && !isAllowedOcrUrl(d.url)) return "OCR integrations must use the official Google Gemini or OpenAI API URL.";
+  }
+  return null;
+}
+
 export function toProvider(r: IntegrationRow): ActiveProvider | null {
   if (isRemovedOcrProvider(r)) return null;
   const key = effectiveKey(r);
@@ -86,7 +97,7 @@ export async function activeProviders(category: Category): Promise<ActiveProvide
   const rows = await listIntegrations();
   return rows
     // Chatbot providers must speak the OpenAI-compatible API.
-    .filter((r) => r.category === category && r.enabled && !(category === "chatbot" && isAnthropicUrl(r.url)))
+    .filter((r) => r.category === category && r.enabled && !(category === "chatbot" && isAnthropicUrl(r.url)) && !(category === "ocr" && !isAllowedOcrUrl(r.url)))
     .sort((a, b) => a.priority - b.priority)
     .map(toProvider)
     .filter((p): p is ActiveProvider => !!p);

@@ -6,6 +6,7 @@ import {
   isAdmin,
   listIntegrations,
   clearIntegrationCache,
+  integrationMutationError,
   effectiveKey,
   toProvider,
   pingProvider,
@@ -76,6 +77,8 @@ export const Route = createFileRoute("/api/public/api-integrations")({
         try {
           clearIntegrationCache();
           const rows = await listIntegrations();
+          const mutationError = integrationMutationError(d, rows);
+          if (mutationError) return Response.json({ error: mutationError }, { status: 400 });
           if (d.action === "test") {
             const row = rows.find((r) => r.id === d.id);
             if (!row) return Response.json({ error: "Not found" }, { status: 404 });

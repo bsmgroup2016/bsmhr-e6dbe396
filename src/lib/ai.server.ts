@@ -2,14 +2,13 @@
  * OCR / document AI layer — used ONLY for scanning time cards & documents,
  * filling the claim-sheet Excel and building claim sheets.
  *
- * Settings controls the enabled document readers, including Gemini, OpenAI,
- * and the optional AI Brain. Disabled readers are never called.
+ * Settings controls only the direct Gemini and OpenAI document readers.
+ * No other OCR provider can run. Disabled readers are never called.
  *
  * The AI chatbot uses its OWN separate keys (see assistant.server.ts).
  */
 
 import { activeProviders } from "./api-integrations.server";
-import { HR_BRAIN_BASE_URL } from "@/core/hr-brain";
 
 /** "gemini" / "openai" for the built-in pair; any other provider uses its label. */
 export type AiProviderName = string;
@@ -27,7 +26,7 @@ interface ProviderConfig {
 async function configured(): Promise<ProviderConfig[]> {
   const list = await activeProviders("ocr");
   return list.map((p) => ({
-    name: p.url.startsWith(`${HR_BRAIN_BASE_URL}/`) ? "hr-brain" : p.url.includes("googleapis.com") ? "gemini" : p.url.includes("api.openai.com") ? "openai" : p.name,
+    name: p.url.includes("googleapis.com") ? "gemini" : "openai",
     label: p.name,
     url: p.url,
     apiKey: p.key,
@@ -79,7 +78,7 @@ export function buildBody(provider: ProviderConfig, req: AiRequest) {
   return {
     model: provider.model,
     // Accuracy over cost: think carefully before reading handwritten cards.
-    ...(provider.name === "hr-brain" ? { stream: false } : { reasoning_effort: "high" }),
+    reasoning_effort: "high",
     messages: [
       {
         role: "system",

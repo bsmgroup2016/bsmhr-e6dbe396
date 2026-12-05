@@ -49,7 +49,7 @@ export async function readCsoc(ref: string) {
  * parallel; rows are merged day by day. Agreement = high confidence; any
  * difference is flagged with the other reading for human review.
  * Disagreements stay flagged for human review; no third-reader call is made.
- * When neither built-in reader is enabled, the configured OCR fallback is used.
+ * Only the direct Gemini and OpenAI pair is supported; there is no other OCR fallback.
  */
 export async function readTimeCardLegacy(ref: string) {
   const dataUrl = await fetchAsDataUrl(ref);
@@ -70,9 +70,7 @@ export async function readTimeCardLegacy(ref: string) {
     const failure = ran.find((r): r is PromiseRejectedResult => r.status === "rejected");
     throw failure?.reason instanceof Error ? failure.reason : new Error("Nothing readable was found on this time card");
   }
-  // Neither pinned provider is enabled: use any other configured OCR provider.
-  const any = parseCardReads(await askAiJson({ instruction: TIME_CARD_READ_INSTRUCTION, dataUrl }));
-  return mergeCardReads(any, null, { primary: "fallback" });
+  throw new Error("No direct Gemini or OpenAI OCR provider is enabled with a saved key");
 }
 
 /** All time-card dispatch, including background jobs, uses the consensus reader. */

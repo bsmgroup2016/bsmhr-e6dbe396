@@ -9,7 +9,7 @@ Timecard to ClaimSheet uses direct provider keys already enabled in Settings:
 3. **OpenAI reviews only flagged cells.** Official `gpt-6.2-sol` receives the original source plus a card/date/field locator and a strict schema containing only those fields. It never receives another reader's answer and cannot edit unflagged cells. Deterministic checks run again after its response.
 4. **A person gives final approval.** Any unresolved or failed targeted review stays visibly flagged. Flagged dates require explicit confirmation against the original before claim generation; editing hours resets that confirmation.
 
-**9Router/AI Brain is not called anywhere in Timecard OCR.** Its Settings record, other document OCR, advisory AI and chatbot integrations are unchanged. Claude remains excluded from OCR. A disabled OpenAI reader is never called; Gemini's uncertain cells remain for human review instead.
+**All OCR is limited to direct Google Gemini and OpenAI only.** The OCR section has no Add API control, the server rejects new OCR integrations and non-official OCR URLs, and provider resolution ignores every other OCR row. Separate AI Brain chat/advisory and chatbot integrations remain independent. A disabled OpenAI reader is never called; Gemini's uncertain cells remain for human review instead.
 
 ## Bounded provider recovery
 

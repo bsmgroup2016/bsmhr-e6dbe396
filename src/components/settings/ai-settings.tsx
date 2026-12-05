@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { HrBrainTest } from "@/components/settings/hr-brain-test";
-import { integrationPresetModel } from "@/core/ocr-models";
+import { integrationPresetModel, isAllowedOcrUrl } from "@/core/ocr-models";
 
 type Category = "ocr" | "chatbot" | "excel_ai";
 type Item = {
@@ -249,7 +249,7 @@ function Section({ category, title, description, icon: Icon, items, onChanged }:
   category: Category; title: string; description: string; icon: typeof Bot; items: Item[]; onChanged: () => void;
 }) {
   const [adding, setAdding] = useState(false);
-  const list = items.filter((i) => i.category === category).sort((a, b) => a.priority - b.priority);
+  const list = items.filter((i) => i.category === category && (category !== "ocr" || isAllowedOcrUrl(i.url))).sort((a, b) => a.priority - b.priority);
   return (
     <div className="rounded-xl border bg-card p-5 shadow-sm">
       <div className="mb-1 flex items-center gap-2"><Icon className="h-5 w-5 text-primary" /><h2 className="text-lg font-semibold">{title}</h2></div>
@@ -258,7 +258,7 @@ function Section({ category, title, description, icon: Icon, items, onChanged }:
         {list.map((item, i) => <ApiRow key={item.id} item={item} index={i} total={list.length} onChanged={onChanged} />)}
         {list.length === 0 && <p className="text-sm text-muted-foreground">No API added yet.</p>}
       </div>
-      {adding ? (
+      {category !== "ocr" && (adding ? (
         <EditForm category={category} isNew onCancel={() => setAdding(false)} onSave={async (v) => {
           try {
             await api("POST", { action: "create", category, ...v });
@@ -271,7 +271,7 @@ function Section({ category, title, description, icon: Icon, items, onChanged }:
         }} />
       ) : (
         <Button variant="outline" className="mt-4 w-full border-dashed" onClick={() => setAdding(true)}><Plus className="h-4 w-4" /> Add API</Button>
-      )}
+      ))}
     </div>
   );
 }
@@ -294,7 +294,7 @@ export function ApiIntegrationSettings() {
   return (
     <div className="space-y-4">
       <Section category="ocr" title="1. OCR" icon={ScanLine} items={items} onChanged={refresh}
-        description="Scans time cards and documents, fills the claim-sheet Excel and creates claim sheets. Tried top to bottom." />
+        description="Only Google Gemini and OpenAI are used for OCR. No other OCR provider can be added." />
       <Section category="chatbot" title="2. AI Chatbot" icon={Bot} items={items} onChanged={refresh}
         description="Used only by the AI Assistant. If one runs out, the next one takes over. Never used for OCR." />
       <Section category="excel_ai" title="3. Claude Brain" icon={Sheet} items={items} onChanged={refresh}
