@@ -1,17 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { calculatedHours, flaggedFields, matchingRouterRow, mergeTargetedResolution, normalizeDate, normalizeTime, toExistingClaimRows, type FlatTimeCard } from "./time-card-consensus";
+import { calculatedHours, flaggedFields, mergeTargetedResolution, normalizeDate, normalizeTime, toExistingClaimRows, type FlatTimeCard } from "./time-card-consensus";
 
 const fixture: FlatTimeCard = { card_index: 1, employee_name: "OCR Fixture", employee_code: "B-999", fin: null, site_name: "Fixture Site", date: "2026-11-01", in_time: "07:00", out_time: "20:00", break_minutes: 60, reported_total_hours: 12, confidence: 0.9, normal_hours: 8, ot_hours: 4 };
 
 describe("consensus OCR deterministic rules", () => {
   test("absent printed lunch does not turn a correct 8+4 day into a false OCR error", () => {
-    expect(flaggedFields({ ...fixture, break_minutes: null, reported_total_hours: null }, null)).toEqual([]);
+    expect(flaggedFields({ ...fixture, break_minutes: null, reported_total_hours: null })).toEqual([]);
   });
   test("written normal and OT are checked separately even when their sum matches", () => {
-    expect(flaggedFields({ ...fixture, normal_hours: 9, ot_hours: 3 }, null)).toEqual(expect.arrayContaining(["normal_hours", "ot_hours"]));
-  });
-  test("matching never falls back to another date's position", () => {
-    expect(matchingRouterRow([{ ...fixture, date: "2026-11-02" }], fixture, 0)).toBeNull();
+    expect(flaggedFields({ ...fixture, normal_hours: 9, ot_hours: 3 })).toEqual(expect.arrayContaining(["normal_hours", "ot_hours"]));
   });
   test("claim output rechecks unsafe hours even when caller supplied no flags", () => {
     expect(toExistingClaimRows([{ row: { ...fixture, normal_hours: 9, ot_hours: 3 }, calculated_hours: 12, flagged_fields: [], tie_breaker_failed: false }])[0]).toMatchObject({ verifiedBy: "conflict", confidence: 0.45 });
@@ -41,27 +38,21 @@ describe("consensus OCR deterministic rules", () => {
     expect(calculatedHours({ ...fixture, break_minutes: 30 })).toBe(12.5);
   });
   test("confidence 0.8 passes; below 0.8 flags the critical fields", () => {
-    expect(flaggedFields({ ...fixture, confidence: 0.8 }, null)).toEqual([]);
-    expect(flaggedFields({ ...fixture, confidence: 0.799 }, null)).toEqual(expect.arrayContaining(["employee_name", "date", "in_time", "out_time", "confidence"]));
+    expect(flaggedFields({ ...fixture, confidence: 0.8 })).toEqual([]);
+    expect(flaggedFields({ ...fixture, confidence: 0.799 })).toEqual(expect.arrayContaining(["employee_name", "date", "in_time", "out_time", "confidence"]));
   });
   test("missing critical cells are flagged instead of guessed", () => {
-    expect(flaggedFields({ ...fixture, employee_name: null, date: null, in_time: null, out_time: null }, null)).toEqual(expect.arrayContaining(["employee_name", "date", "in_time", "out_time"]));
+    expect(flaggedFields({ ...fixture, employee_name: null, date: null, in_time: null, out_time: null })).toEqual(expect.arrayContaining(["employee_name", "date", "in_time", "out_time"]));
   });
   test("only differences above 0.25 hours trigger math flags", () => {
-    expect(flaggedFields({ ...fixture, reported_total_hours: 12.25 }, null)).toEqual([]);
-    expect(flaggedFields({ ...fixture, reported_total_hours: 12.251 }, null)).toContain("reported_total_hours");
+    expect(flaggedFields({ ...fixture, reported_total_hours: 12.25 })).toEqual([]);
+    expect(flaggedFields({ ...fixture, reported_total_hours: 12.251 })).toContain("reported_total_hours");
   });
   test("out time equal to or before in time is flagged, not interpreted as overnight", () => {
     for (const out_time of ["07:00", "06:00"]) {
       expect(calculatedHours({ ...fixture, out_time })).toBeNull();
-      expect(flaggedFields({ ...fixture, out_time }, null)).toEqual(expect.arrayContaining(["in_time", "out_time"]));
+      expect(flaggedFields({ ...fixture, out_time })).toEqual(expect.arrayContaining(["in_time", "out_time"]));
     }
-  });
-  test("compares source cells without treating different high confidence scores as written differences", () => {
-    expect(flaggedFields(fixture, { ...fixture, date: "1/11/2026", in_time: "0700" })).toEqual([]);
-    expect(flaggedFields(fixture, { ...fixture, confidence: 0.8 })).toEqual([]);
-    expect(flaggedFields(fixture, { ...fixture, confidence: 0.79 })).toEqual(["confidence"]);
-    expect(flaggedFields(fixture, { ...fixture, employee_name: "Different name" })).toEqual(["employee_name"]);
   });
   test("only flagged values can be merged and original readings are not mutated", () => {
     const resolved = mergeTargetedResolution(fixture, ["out_time"], { out_time: "2100" });
@@ -71,7 +62,7 @@ describe("consensus OCR deterministic rules", () => {
   });
   test("rechecks math after a targeted correction", () => {
     const corrected = mergeTargetedResolution({ ...fixture, reported_total_hours: 11 }, ["reported_total_hours"], { reported_total_hours: 12 });
-    expect(flaggedFields(corrected, null)).toEqual([]);
+    expect(flaggedFields(corrected)).toEqual([]);
     expect(calculatedHours(corrected)).toBe(12);
   });
   test("keeps the existing claim identity, written GW/OT and review marker", () => {

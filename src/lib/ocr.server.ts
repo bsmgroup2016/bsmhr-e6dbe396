@@ -83,16 +83,13 @@ export async function readTimeCard(ref: string) {
 /** Uses the enabled Settings keys, including overrides; never bypass disabled readers. */
 export async function readTimeCardWithConsensus(ref: string) {
   const { activeProviders } = await import("./api-integrations.server");
-  const { HR_BRAIN_BASE_URL } = await import("@/core/hr-brain");
   const { verifyTimeCardConsensus } = await import("./time-card-consensus.server");
   const { toExistingClaimRows } = await import("@/core/time-card-consensus");
   const providers = await activeProviders("ocr");
-  const router = providers.find(provider => provider.url.startsWith(`${HR_BRAIN_BASE_URL}/`)) ?? null;
   const gemini = providers.find(provider => new URL(provider.url).hostname === "generativelanguage.googleapis.com");
   const openai = providers.find(provider => new URL(provider.url).hostname === "api.openai.com");
   if (!gemini) throw new Error("Official Gemini OCR must be enabled with a saved key in Settings");
   const result = await verifyTimeCardConsensus(await fetchAsDataUrl(ref), {
-    router,
     geminiKey: gemini.key,
     openaiKey: openai?.key ?? "",
   });

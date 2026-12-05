@@ -1,5 +1,11 @@
 # Full-section UI/UX and workflow audit
 
+## Simplify Timecard OCR providers
+
+- [x] Remove 9Router/AI Brain from Timecard OCR only; keep other OCR and chatbot integrations unchanged.
+- [x] Make Gemini the full-card reader, restrict OpenAI to flagged cells, and retain deterministic checks plus final human confirmation.
+- [x] Focused provider/dispatch/review and legacy OCR regressions pass; latest preview build is clean. Real signed-in upload→claim→Excel remains unverified.
+
 ## Authorized OCR model fallback
 
 - [x] Confirm enabled direct-provider keys and available model IDs without changing Settings or AI Brain configuration.

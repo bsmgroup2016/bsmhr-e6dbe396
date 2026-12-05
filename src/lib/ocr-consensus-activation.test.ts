@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { ActiveProvider } from "./api-integrations.server";
 
 let providers: ActiveProvider[] = [];
-let received: { router: ActiveProvider | null; geminiKey: string; openaiKey: string } | null = null;
+let received: { geminiKey: string; openaiKey: string } | null = null;
 const provider = (name: string, url: string): ActiveProvider => ({ id: name, name, url, key: `fixture-${name}`, model: "fixture", extra: {} });
 mock.module("./api-integrations.server", () => ({ activeProviders: async (category: string) => category === "ocr" ? providers : [] }));
 mock.module("./time-card-consensus.server", () => ({ verifyTimeCardConsensus: async (_data: string, deps: NonNullable<typeof received>) => {
@@ -18,13 +18,14 @@ beforeEach(() => {
   globalThis.fetch = Object.assign(async () => new Response("fixture", { headers: { "Content-Type": "image/png" } }), { preconnect: originalFetch.preconnect });
 });
 afterAll(() => { globalThis.fetch = originalFetch; mock.restore(); });
-describe("active consensus dispatch", () => {
-  test("uses Settings overrides and preserves the claim-row contract and hours", async () => {
+describe("active Gemini and targeted OpenAI dispatch", () => {
+  test("uses direct Settings keys, ignores enabled AI Brain, and preserves claim rows", async () => {
     const rows = await readTimeCard("time-cards/fixture.png");
-    expect(received).toEqual({ router: providers[0], geminiKey: "fixture-gemini", openaiKey: "fixture-openai" });
+    expect(received).toEqual({ geminiKey: "fixture-gemini", openaiKey: "fixture-openai" });
+    expect(received).not.toHaveProperty("router");
     expect(rows[0]).toMatchObject({ date: "2026-11-01", employeeCode: "B-999", normalHours: 8, otHours: 4, verifiedBy: "gemini-4-carbon" });
   });
-  test("disabled mandatory Gemini cannot fall back to unverified router output", async () => {
+  test("disabled mandatory Gemini cannot fall back to AI Brain output", async () => {
     providers = providers.filter(p => p.name !== "gemini");
     await expect(readTimeCard("time-cards/fixture.png")).rejects.toThrow("Official Gemini OCR must be enabled");
     expect(received).toBeNull();

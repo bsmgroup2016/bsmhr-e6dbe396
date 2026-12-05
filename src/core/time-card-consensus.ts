@@ -64,18 +64,13 @@ export function calculatedHours(row: FlatTimeCard): number | null {
   return (duration - normalized.break_minutes) / 60;
 }
 
-export function flaggedFields(gemini: FlatTimeCard, router: FlatTimeCard | null): ConsensusField[] {
-  const verified = normalizeFlatRow(gemini), initial = router ? normalizeFlatRow(router) : null;
+export function flaggedFields(gemini: FlatTimeCard): ConsensusField[] {
+  const verified = normalizeFlatRow(gemini);
   const flagged = new Set<ConsensusField>();
-  for (const field of CONSENSUS_FIELDS) {
-    // Scores are estimates, not transcribed cells: 0.90 vs 0.95 is not a source disagreement.
-    if (field === "confidence") continue;
-    if (initial && initial[field] !== verified[field]) flagged.add(field);
-  }
   for (const field of ["employee_name", "date", "in_time", "out_time"] as const) {
     if (verified[field] === null || verified.confidence < 0.8) flagged.add(field);
   }
-  if (verified.confidence < 0.8 || (initial && initial.confidence < 0.8)) flagged.add("confidence");
+  if (verified.confidence < 0.8) flagged.add("confidence");
   // Printed cards often omit lunch. Validate claim hours with the company duty rule,
   // without asking a reader to invent a source break or total.
   if (verified.in_time && verified.out_time && minutes(verified.out_time) <= minutes(verified.in_time)) {
@@ -95,13 +90,6 @@ export function flaggedFields(gemini: FlatTimeCard, router: FlatTimeCard | null)
   return [...flagged];
 }
 
-export function matchingRouterRow(rows: FlatTimeCard[] | null, row: FlatTimeCard, index: number): FlatTimeCard | null {
-  if (!rows) return null;
-  const dated = rows.filter(candidate => candidate.card_index === row.card_index && normalizeDate(candidate.date) === normalizeDate(row.date) && normalizeDate(row.date) !== null);
-  if (dated.length === 1) return dated[0] ?? null;
-  // Positional fallback can compare different dates after one reader misses a row.
-  return null;
-}
 export function mergeTargetedResolution(row: FlatTimeCard, fields: ConsensusField[], resolution: unknown): FlatTimeCard {
   if (!resolution || typeof resolution !== "object" || Array.isArray(resolution)) throw new Error("Invalid targeted OCR answer");
   const answer = resolution as Record<string, unknown>;
@@ -122,7 +110,7 @@ export function toExistingClaimRows(results: ConsensusResult[]): ReadRow[] {
     const span = row.in_time && row.out_time ? (minutes(row.out_time) - minutes(row.in_time)) / 60 : null;
     const duty = span !== null && span > 0 ? splitDutyHours(span) : null;
     // Revalidate at the output boundary too, including legacy or cached results.
-    const issues = [...new Set([...result.flagged_fields, ...flaggedFields(row, null)])];
+    const issues = [...new Set([...result.flagged_fields, ...flaggedFields(row)])];
     const needsReview = issues.length > 0 || result.tie_breaker_failed;
     return {
       cardIndex: row.card_index, date: row.date,
