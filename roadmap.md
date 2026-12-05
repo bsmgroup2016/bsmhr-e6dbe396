@@ -6,7 +6,7 @@
 - [x] Removed every Chat Brain helper, fallback and second-opinion path from internal AI Brain requests, drafts, reviews and Settings; AI Brain works alone and Chat Brain remains chat-only.
 - [x] Twenty-nine focused Brain-separation and claim/salary-review regressions pass; the latest preview build is clean.
 - [ ] Verify real signed-in Settings and Live Chat delivery. Blocker: no authorized external-account browser session is available.
-- [ ] Restore a working AI Brain connection. Blocker: HR_BRAIN_API_KEY is configured, but api.bsmengg.com rejected it with HTTP 401; the owner must update it with a key accepted by that service.
+- [x] Restore a working AI Brain connection. Owner saved a new key in Settings; direct probe of api.bsmengg.com with the stored integration key returned HTTP 200 (model gpt-6-luna). Chat Brain unchanged and separate at api2.bsmengg.com (HTTP 200, gemini-4-hydrogen).
 
 ## Lock OCR to Gemini and OpenAI
 
