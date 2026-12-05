@@ -1,5 +1,11 @@
 # Full-section UI/UX and workflow audit
 
+## Four-card partial OCR recovery
+
+- [x] Correct retries that reused terminal failed jobs; retain unread-page errors and offer recovery alongside successful review cards without replacing edits.
+- [x] 17 focused tests pass for page retention, terminal-failure retries and non-replay recovery; preview diagnostics report build OK.
+- [ ] Verify the owner's four-card OCR result. Blocker: original PDF and an authorized external-app session are needed; screenshots alone cannot identify the missing page's failure.
+
 ## Remove Mapbox
 
 - [x] Remove Mapbox from map controls, tile loading, server geocoding and token access; preserve Google/OSM and normalize retired browser choices.

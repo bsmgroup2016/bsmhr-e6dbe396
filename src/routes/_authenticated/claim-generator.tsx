@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/app-shell";
@@ -74,13 +74,32 @@ function ClaimGeneratorPage() {
       setWorkers(r.workers);
       setDetails((d) => ({ ...d, site: d.site || r.site, month: r.month || d.month }));
       if (r.failed.length) toast.error(`${r.failed.length} page(s) could not be read`);
-      toast.success(`${r.workers.length} Work Record Card(s) found`);
+      else toast.success(`${r.workers.length} Work Record Card(s) found`);
       go(1);
     } catch (e) { toast.error(e instanceof Error ? e.message : "Could not read the cards"); }
     finally { setProgress(null); }
   }
 
   function restart() { void clearPendingTimeCardJobs(); workers.forEach((w) => URL.revokeObjectURL(w.preview)); setWorkers([]); setFiles([]); setFailed([]); setDetails(emptyDetails()); setStep(0); setReached(0); }
+
+  async function retryMissing() {
+    setProgress({ done: 0, total: 0 });
+    try {
+      const result = await recoverCards((done, total) => setProgress({ done, total }));
+      setFailed(result.failed);
+      setWorkers(existing => {
+        const merged = new Map(existing.map(worker => [worker.id, worker]));
+        for (const worker of result.workers) {
+          if (merged.has(worker.id)) URL.revokeObjectURL(worker.preview);
+          else merged.set(worker.id, worker);
+        }
+        return [...merged.values()];
+      });
+      if (result.failed.length) toast.error(`${result.failed.length} page(s) still need attention`);
+      else toast.success("All saved pages recovered");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not recover missing pages"); }
+    finally { setProgress(null); }
+  }
 
   async function downloadTemplate() {
     try {
@@ -132,6 +151,16 @@ function ClaimGeneratorPage() {
       </div>
 
       <div className="rounded-[10px] border bg-card p-4 md:p-5">
+        {step > 0 && failed.length > 0 && (
+          <div role="alert" className="mb-4 space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4">
+            <div className="flex items-center gap-2 font-medium text-destructive"><AlertTriangle className="h-5 w-5 shrink-0" />Incomplete scan — {workers.length} card(s) read, {failed.length} page(s) unread</div>
+            <ul className="space-y-1 break-words text-sm text-destructive">{failed.map((message, index) => <li key={index}>{message}</li>)}</ul>
+            <Button variant="outline" disabled={progress !== null} onClick={() => void retryMissing()}>
+              {progress ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-2 h-4 w-4" />}
+              {progress ? `Recovering pages ${progress.done} / ${progress.total}` : "Retry unread pages"}
+            </Button>
+          </div>
+        )}
         {step === 0 && <StepUpload files={files} setFiles={setFiles} details={details} setDetails={setDetails} progress={progress} failed={failed} onRead={() => void read()} />}
         {step === 1 && <StepReview workers={workers} year={y} month={m} onEdit={edit} onBack={() => setStep(0)} onNext={() => go(2)} />}
         {step === 2 && <StepClaim workers={workers} details={details} year={y} month={m} onBack={() => setStep(1)} onNext={() => go(3)} />}

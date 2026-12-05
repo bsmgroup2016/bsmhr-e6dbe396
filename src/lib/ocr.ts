@@ -7,7 +7,7 @@
  * Manual entry still works everywhere, OCR only pre-fills.
  */
 import { supabase } from "@/integrations/supabase/client";
-import { consumeOcrJob, waitForOcrJob, OcrPollingError, type OcrJobSnapshot } from "./ocr-job-polling";
+import { consumeOcrJob, waitForOcrJob, recoverOrRetryOcrJob, OcrPollingError, type OcrJobSnapshot } from "./ocr-job-polling";
 import { readJobReferences, saveJobReference, clearJobReferences, type JobReferenceStorage } from "@/core/ocr-job-references";
 import type { IpaExtract } from "@/core/ipa-registration";
 export type { IpaExtract } from "@/core/ipa-registration";
@@ -71,7 +71,10 @@ async function callOcr(payload: OcrPayload, fileName = "Time card"): Promise<unk
   if (payload.kind === "timecard") {
     const owner = session.session?.user.id, storage = referenceStorage();
     const saved = owner && storage ? readJobReferences(storage, owner).find(v => v.ref === payload.ref) : null;
-    if (saved) return waitForOcrJob(saved.jobId, { status: readJobStatus });
+    if (saved) {
+      const recovered = await recoverOrRetryOcrJob(saved.jobId, { status: readJobStatus });
+      if (!recovered.retry) return recovered.data;
+    }
     jobId = crypto.randomUUID();
     if (owner && storage) saveJobReference(storage, owner, { jobId, ref: payload.ref, fileName, createdAt: Date.now() });
   }

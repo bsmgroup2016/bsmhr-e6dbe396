@@ -23,6 +23,17 @@ test("a twenty-page merged PDF yields twenty complete single-page PDFs", async (
   }
 });
 
+test("the owner's four-page PDF retains the fourth card as a separate OCR input", async () => {
+  const source = await PDFDocument.create();
+  for (let index = 0; index < 4; index++) source.addPage([300 + index, 500]);
+  const pages = await splitTimeCardFile(new File([new Uint8Array(await source.save())], "four.pdf", { type: "application/pdf" }));
+  expect(pages).toHaveLength(4);
+  const fourth = pages[3];
+  if (!fourth) throw new Error("Missing fourth card");
+  expect(fourth.name).toBe("four-page-4.pdf");
+  expect((await PDFDocument.load(await fourth.arrayBuffer())).getPages()[0]?.getWidth()).toBe(303);
+});
+
 test("unreadable identities on different physical cards never merge", () => {
   expect(groupTimeCardRows([{ cardIndex: 1, date: "2026-11-01" }, { cardIndex: 2, date: "2026-11-01" }])).toHaveLength(2);
 });

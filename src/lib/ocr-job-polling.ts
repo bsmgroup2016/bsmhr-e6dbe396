@@ -5,6 +5,15 @@ export interface JobPollingDependencies {
 }
 export class OcrPollingError extends Error {}
 
+/** Only a confirmed terminal failure permits a fresh attempt; uncertain jobs stay recoverable. */
+export async function recoverOrRetryOcrJob(jobId: string, deps: JobPollingDependencies): Promise<{ retry: true } | { retry: false; data: unknown }> {
+  if (!JOB_ID.test(jobId)) throw new Error("Invalid OCR job identifier");
+  const state = await deps.status(jobId);
+  if (state.status === "failed") return { retry: true };
+  if (state.status === "complete") return { retry: false, data: state.data };
+  return { retry: false, data: await waitForOcrJob(jobId, deps) };
+}
+
 /** Read-only recovery: never starts or replays a paid OCR request. */
 export async function waitForOcrJob(jobId: string, deps: JobPollingDependencies, stopped: () => boolean = () => false): Promise<unknown> {
   if (!JOB_ID.test(jobId)) throw new Error("Invalid OCR job identifier");
