@@ -7,6 +7,7 @@ import {
   listIntegrations,
   clearIntegrationCache,
   integrationMutationError,
+  isAiBrainRow,
   effectiveKey,
   toProvider,
   pingProvider,
@@ -103,7 +104,7 @@ export const Route = createFileRoute("/api/public/api-integrations")({
           } else if (d.action === "move") {
             const row = rows.find((r) => r.id === d.id);
             if (!row) return Response.json({ error: "Not found" }, { status: 404 });
-            const group = rows.filter((r) => r.category === row.category).sort((a, b) => a.priority - b.priority);
+            const group = rows.filter((r) => r.category === row.category && isAiBrainRow(r) === isAiBrainRow(row)).sort((a, b) => a.priority - b.priority);
             const i = group.findIndex((r) => r.id === row.id);
             const j = d.direction === "up" ? i - 1 : i + 1;
             if (j >= 0 && j < group.length) {
